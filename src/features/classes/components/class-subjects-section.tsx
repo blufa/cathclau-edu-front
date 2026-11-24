@@ -7,6 +7,7 @@ import { useCachedQuery } from "@/lib/offline/use-cached-query";
 import { useAuth } from "@/providers/auth-provider";
 import {
   assignClassSubject,
+  assignFrancaisToClass,
   listClassSubjects,
   listSubjects,
   removeClassSubject,
@@ -27,6 +28,14 @@ import { confirmAction, notifyError, notifySuccess } from "@/lib/feedback";
 
 type Row = { subjectId: string; teacherId: string; coefficient: string; specialty: boolean };
 const EMPTY_ROW: Row = { subjectId: "", teacherId: "", coefficient: "", specialty: false };
+
+// "Français" affecte automatiquement Dictée et Questions + Rédaction (collège) ou une seule
+// matière Français (lycée) avec les coefficients officiels — §retour utilisateur : "je veux juste
+// créer la matière Français", jamais à choisir soi-même les deux sous-matières et leurs coefficients.
+function isFrancaisLabel(label: string | undefined): boolean {
+  if (!label) return false;
+  return label.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase() === "francais";
+}
 
 export function ClassSubjectsSection({
   classId, canWrite, grade, headTeacherId, onHeadTeacherChange,
@@ -93,11 +102,22 @@ export function ClassSubjectsSection({
     if (valid.length === 0) { notifyError("Ajoutez au moins une matière."); return; }
     setSubmitting(true);
     try {
+      let count = 0;
       for (const r of valid) {
-        await assignClassSubject(classId, Number(r.subjectId), r.teacherId ? Number(r.teacherId) : undefined,
-          r.coefficient ? Number(r.coefficient) : undefined, undefined, r.specialty);
+        // "Français" : un seul geste, le serveur affecte automatiquement les bonnes sous-matières
+        // (Dictée et Questions + Rédaction au collège, Français seul au lycée) avec leurs
+        // coefficients officiels — le coefficient saisi dans la ligne est ignoré pour cette matière.
+        if (isFrancaisLabel(subjectLabel.get(Number(r.subjectId)))) {
+          const created = await assignFrancaisToClass(classId, r.teacherId ? Number(r.teacherId) : undefined,
+            undefined, r.specialty);
+          count += created.length;
+        } else {
+          await assignClassSubject(classId, Number(r.subjectId), r.teacherId ? Number(r.teacherId) : undefined,
+            r.coefficient ? Number(r.coefficient) : undefined, undefined, r.specialty);
+          count += 1;
+        }
       }
-      notifySuccess(`${valid.length} matière(s) affectée(s)`);
+      notifySuccess(`${count} matière(s) affectée(s)`);
       setAssigning(false);
       setRows([EMPTY_ROW]);
       q.refetch();
@@ -254,11 +274,18 @@ export function ClassSubjectsSection({
             Ajoutez plusieurs matières d&apos;un coup, chacune avec son enseignant. Le professeur principal se
             désigne ensuite depuis le tableau.
           </p>
-          {rows.map((row, idx) => (
+          {rows.map((row, idx) => {
+            const isFrancais = isFrancaisLabel(subjectLabel.get(Number(row.subjectId)));
+            return (
             <div key={idx} className="flex flex-nowrap items-end gap-2">
               <Field>
                 {idx === 0 && <Label>Matière</Label>}
                 <SearchableSelect value={row.subjectId} options={subjectOptions} onChange={(v) => updateRow(idx, "subjectId", v)} triggerClassName="w-full justify-between px-3" />
+                {isFrancais && (
+                  <p className="mt-1 text-[11px] text-gray-400">
+                    Dictée et Questions + Rédaction (collège) ou Français seul (lycée), coefficients officiels appliqués automatiquement.
+                  </p>
+                )}
               </Field>
               <Field>
                 {idx === 0 && <Label>Enseignant</Label>}
@@ -267,8 +294,8 @@ export function ClassSubjectsSection({
               <Field>
                 {idx === 0 && <Label>Coef.</Label>}
                 <Input
-                  type="number" min={0} step={0.5} placeholder="1" className="w-20"
-                  value={row.coefficient}
+                  type="number" min={0} step={0.5} placeholder={isFrancais ? "auto" : "1"} className="w-20"
+                  value={row.coefficient} disabled={isFrancais}
                   onChange={(e) => updateRow(idx, "coefficient", e.target.value)}
                 />
               </Field>
@@ -280,7 +307,8 @@ export function ClassSubjectsSection({
               </Field>
               <Button type="button" variant="ghost" className="text-error-600" disabled={rows.length === 1} onClick={() => removeRow(idx)}>✕</Button>
             </div>
-          ))}
+            );
+          })}
           <Button type="button" variant="ghost" size="sm" onClick={addRow}>
             + Ajouter une matière
           </Button>
