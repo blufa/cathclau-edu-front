@@ -59,11 +59,13 @@ export function ClassSubjectsSection({
   const [rows, setRows] = useState<Row[]>([EMPTY_ROW]);
 
   const allSubjects = useMemo(() => subjectsQuery.data ?? [], [subjectsQuery.data]);
-  // Une matière sans niveau renseigné (cycle null) reste toujours proposée (matière créée avant
-  // cette fonctionnalité, ou volontairement commune à tous les niveaux).
+  // Filtrage strict par cycle (§retour utilisateur : "si la classe est au collège alors n'affiche
+  // que les matières de ce cycle") — une classe sans cycle connu (grade non renseigné, nomenclature
+  // maison) reste en repli "tout afficher", seul cas où une matière sans niveau (cycle null) peut
+  // encore être choisie.
   const cycle = useMemo(() => classCycle(grade), [grade]);
   const subjects = useMemo(
-    () => (cycle == null ? allSubjects : allSubjects.filter((s) => !s.cycle || s.cycle === cycle)),
+    () => (cycle == null ? allSubjects : allSubjects.filter((s) => s.cycle === cycle)),
     [allSubjects, cycle],
   );
   const teachers = useMemo(() => teachersQuery.data ?? [], [teachersQuery.data]);

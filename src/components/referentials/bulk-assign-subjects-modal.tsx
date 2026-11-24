@@ -3,13 +3,16 @@
 import { useMemo, useState } from "react";
 import { useCachedQuery } from "@/lib/offline/use-cached-query";
 import { assignClassSubject, listAcademicYears, listClasses } from "@/lib/api/academics";
-import type { Matiere } from "@/lib/types/academics";
+import type { Matiere, SchoolCycle } from "@/lib/types/academics";
+import { SCHOOL_CYCLE_LABEL } from "@/lib/types/academics";
 import { classCycle } from "@/lib/academics-grades";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Label, Field } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { notifyError, notifySuccess } from "@/lib/feedback";
+
+const CYCLE_ORDER: SchoolCycle[] = ["GARDERIE", "MATERNELLE", "PRIMAIRE", "COLLEGE", "LYCEE", "SUPERIEUR"];
 
 /** Affectation en masse (§retour utilisateur : "je peux choisir plusieurs matières et les affecter à
  * plusieurs classes en même temps") — une case par matière et par classe, l'affectation elle-même
@@ -35,20 +38,22 @@ export function BulkAssignSubjectsModal({ open, onClose, subjects }: {
 
   const [subjectIds, setSubjectIds] = useState<string[]>([]);
   const [classIds, setClassIds] = useState<string[]>([]);
+  const [cycleFilter, setCycleFilter] = useState<SchoolCycle | "">("");
   const [submitting, setSubmitting] = useState(false);
 
-  // Ne propose que les matières du (des) niveau(x) des classes cochées (§retour utilisateur : "les
-  // mêmes matières s'affichent à tous les niveaux") — une matière sans niveau renseigné (cycle null,
-  // matière créée avant cette fonctionnalité ou volontairement commune) reste toujours proposée.
-  // Tant qu'aucune classe n'est cochée, impossible de savoir quel niveau filtrer : tout s'affiche.
+  // Niveau choisi explicitement (§retour utilisateur : "si je clique sur affecter je dois pouvoir
+  // choisir le niveau afin de voir et sélectionner les matières de ce niveau") — prioritaire sur le
+  // filtrage implicite par classes cochées ci-dessous. Strict : une matière sans niveau renseigné
+  // (cycle null) ne compte pour aucun niveau précis, cohérent avec le filtrage sur la fiche classe.
   const selectedCycles = useMemo(
     () => new Set(classIds.map((cid) => classCycle(classes.find((c) => String(c.id) === cid)?.grade)).filter((c) => c != null)),
     [classIds, classes],
   );
-  const visibleSubjects = useMemo(
-    () => (classIds.length === 0 ? subjects : subjects.filter((s) => !s.cycle || selectedCycles.has(s.cycle))),
-    [subjects, classIds, selectedCycles],
-  );
+  const visibleSubjects = useMemo(() => {
+    if (cycleFilter) return subjects.filter((s) => s.cycle === cycleFilter);
+    if (classIds.length === 0) return subjects;
+    return subjects.filter((s) => !s.cycle || selectedCycles.has(s.cycle));
+  }, [subjects, classIds, selectedCycles, cycleFilter]);
   // Une matière cochée qui disparaît du filtre (classe changée après coup) ne doit jamais rester
   // sélectionnée en silence — recalculé à chaque rendu plutôt qu'un effet dédié.
   const effectiveSubjectIds = useMemo(
@@ -86,12 +91,21 @@ export function BulkAssignSubjectsModal({ open, onClose, subjects }: {
   return (
     <Modal open={open} onClose={onClose} title="Affecter des matières à des classes">
       <div className="space-y-4">
-        <Field>
-          <Label>Année</Label>
-          <Select value={effectiveYearId ?? ""} onChange={(e) => setYearId(e.target.value ? Number(e.target.value) : null)}>
-            {years.map((y) => (<option key={y.id} value={y.id}>{y.label}{y.current ? " (courante)" : ""}</option>))}
-          </Select>
-        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <Label>Année</Label>
+            <Select value={effectiveYearId ?? ""} onChange={(e) => setYearId(e.target.value ? Number(e.target.value) : null)}>
+              {years.map((y) => (<option key={y.id} value={y.id}>{y.label}{y.current ? " (courante)" : ""}</option>))}
+            </Select>
+          </Field>
+          <Field>
+            <Label>Niveau</Label>
+            <Select value={cycleFilter} onChange={(e) => setCycleFilter(e.target.value as SchoolCycle | "")}>
+              <option value="">— Tous niveaux —</option>
+              {CYCLE_ORDER.map((c) => (<option key={c} value={c}>{SCHOOL_CYCLE_LABEL[c]}</option>))}
+            </Select>
+          </Field>
+        </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field>
@@ -103,7 +117,9 @@ export function BulkAssignSubjectsModal({ open, onClose, subjects }: {
                 <button type="button" className="text-gray-400 hover:underline" onClick={() => setSubjectIds([])}>Tout décocher</button>
               </div>
             </div>
-            {classIds.length > 0 && (
+            {cycleFilter ? (
+              <p className="text-xs text-gray-400">Filtrées au niveau {SCHOOL_CYCLE_LABEL[cycleFilter]}.</p>
+            ) : classIds.length > 0 && (
               <p className="text-xs text-gray-400">Filtrées au niveau des classes cochées.</p>
             )}
             <div className="mt-1.5 max-h-56 space-y-1 overflow-y-auto rounded-lg border border-gray-200 p-2">
