@@ -17,6 +17,7 @@ import {
   getMonthlyCentralizerPdfObjectUrl,
   getMonthlyReportCardLines,
   getMonthlyReportCardPdfObjectUrl,
+  getMonthlyReportCardsBulkPdfObjectUrl,
   listMonthlyReportCards,
   setMonthlyReportCardComment,
 } from "@/lib/api/grading";
@@ -30,7 +31,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Reveal } from "@/components/public/reveal";
 import { notifyError, notifySuccess } from "@/lib/feedback";
-import { openPdfInApp } from "@/lib/open-pdf";
 import { FilePreview } from "@/components/ui/file-preview";
 
 function currentMonthValue(): string {
@@ -75,6 +75,7 @@ export default function MonthlyReportCardsPage() {
   const [detail, setDetail] = useState<MonthlyReportCard | null>(null);
   const [pdfLoadingId, setPdfLoadingId] = useState<number | null>(null);
   const [centralizerLoading, setCentralizerLoading] = useState(false);
+  const [bulkPdfLoading, setBulkPdfLoading] = useState(false);
   const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null);
 
   async function generate() {
@@ -87,9 +88,11 @@ export default function MonthlyReportCardsPage() {
     } catch (err) { notifyError(err); } finally { setGenerating(false); }
   }
 
+  // FilePreview + autoPrint (§retour utilisateur : "donner la possibilité d'imprimer les bulletins
+  // mensuels") — même aperçu imprimable que le centralisateur, au lieu d'un simple nouvel onglet.
   async function pdf(c: MonthlyReportCard) {
     setPdfLoadingId(c.id);
-    try { openPdfInApp(await getMonthlyReportCardPdfObjectUrl(c.id), "Bulletin mensuel"); }
+    try { setPreview({ url: await getMonthlyReportCardPdfObjectUrl(c.id), title: "Bulletin mensuel" }); }
     catch (err) { notifyError(err); } finally { setPdfLoadingId(null); }
   }
 
@@ -101,6 +104,15 @@ export default function MonthlyReportCardsPage() {
     try {
       setPreview({ url: await getMonthlyCentralizerPdfObjectUrl(classId, month), title: "Centralisateur de classe" });
     } catch (err) { notifyError(err); } finally { setCentralizerLoading(false); }
+  }
+
+  // Planche de bulletins (§retour utilisateur : "aussi en planche") — tous les bulletins déjà
+  // générés de la classe/du mois, concaténés en un seul PDF pour une impression groupée.
+  async function bulkPdf() {
+    if (!classId) return;
+    setBulkPdfLoading(true);
+    try { setPreview({ url: await getMonthlyReportCardsBulkPdfObjectUrl(classId, month), title: "Planche de bulletins" }); }
+    catch (err) { notifyError(err); } finally { setBulkPdfLoading(false); }
   }
 
   return (
@@ -143,6 +155,9 @@ export default function MonthlyReportCardsPage() {
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" loading={centralizerLoading} onClick={centralizer}>
             Centralisateur (PDF)
+          </Button>
+          <Button variant="secondary" loading={bulkPdfLoading} disabled={(cardsQuery.data ?? []).length === 0} onClick={bulkPdf}>
+            Imprimer tous les bulletins (planche PDF)
           </Button>
         </div>
       )}
@@ -205,6 +220,15 @@ function MonthlyAppreciationPane({ card, onSaved }: { card: MonthlyReportCard; o
   }
 
   const lines: MonthlyReportCardLine[] = linesQuery.data ?? [];
+  // subjectAverage est déjà pondérée par le coefficient en interne (voir MonthlyReportCardService) —
+  // jamais affichée telle quelle, sinon la note paraît "gonflée" (ex. 36 au lieu de 18 pour un
+  // coefficient 2). Même normalisation que le PDF du bulletin (OpenPdfMonthlyReportCardGenerator).
+  function normalizedAverage(l: MonthlyReportCardLine): string {
+    if (l.subjectAverage == null) return "—";
+    const coef = l.coefficient != null ? Number(l.coefficient) : 0;
+    if (!coef) return l.subjectAverage;
+    return (Number(l.subjectAverage) / coef).toFixed(2);
+  }
 
   return (
     <div className="space-y-4">
@@ -217,7 +241,7 @@ function MonthlyAppreciationPane({ card, onSaved }: { card: MonthlyReportCard; o
             {lines.map((l) => (
               <TR key={l.id}>
                 <TD>{subjectLabel.get(l.subjectId) ?? `#${l.subjectId}`}</TD>
-                <TD>{l.subjectAverage ?? "—"}</TD>
+                <TD>{normalizedAverage(l)}</TD>
                 <TD className="hidden sm:table-cell text-gray-500">{l.teacherName ?? "—"}</TD>
               </TR>
             ))}

@@ -215,6 +215,12 @@ export function getMonthlyCentralizerPdfObjectUrl(classId: number, yearMonth: st
   return api.blobUrl(`/grading/monthly-report-cards/class/${classId}/month/${yearMonth}/centralisateur/download`);
 }
 
+/** Planche de bulletins mensuels (§censeur) — tous les bulletins déjà générés d'une classe pour un
+ * mois, concaténés en un seul PDF imprimable d'un coup. */
+export function getMonthlyReportCardsBulkPdfObjectUrl(classId: number, yearMonth: string): Promise<string> {
+  return api.blobUrl(`/grading/monthly-report-cards/class/${classId}/month/${yearMonth}/bulletins/download`);
+}
+
 /** Fiche de notes vierge (PDF) à imprimer et donner à l'enseignant : liste des élèves de la classe. */
 export function getAssessmentPlanPdfObjectUrl(classId: number, subjectId: number, academicYearId: number): Promise<string> {
   return api.blobUrl(`/grading/assessments/plan/pdf`, { query: { classId, subjectId, academicYearId } });
