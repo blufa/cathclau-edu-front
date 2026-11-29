@@ -102,6 +102,9 @@ export default function MonthlyEvaluationsPage() {
   const classId = selectedClassId ?? (lockToOwnClasses && classes.length === 1 ? classes[0].id : null);
 
   const tenantId = user?.tenantId ?? null;
+  // Rafraîchie aussi après la création d'une évaluation (voir onCreated) : "Français" peut
+  // auto-provisionner Dictée et Questions/Rédaction à la volée, sinon ces nouvelles matières
+  // restent absentes de ce cache et s'affichent "#<id>" au lieu de leur nom dans la liste.
   const subjectsQuery = useCachedQuery(tenantId ? `subjects:${tenantId}` : null, () => listSubjects(), [tenantId]);
   const subjectLabel = useMemo(() => new Map((subjectsQuery.data ?? []).map((s) => [s.id, s.label])), [subjectsQuery.data]);
 
@@ -295,12 +298,12 @@ export default function MonthlyEvaluationsPage() {
         <>
           <Modal open={creating} onClose={() => setCreating(false)} title="Nouvelle évaluation mensuelle">
             <AssessmentForm classId={classId} yearId={effectiveYearId} defaultType="MONTHLY" onCancel={() => setCreating(false)}
-              onCreated={() => { setCreating(false); notifySuccess("Évaluation mensuelle créée"); assessmentsQuery.refetch(); }} />
+              onCreated={() => { setCreating(false); notifySuccess("Évaluation mensuelle créée"); assessmentsQuery.refetch(); subjectsQuery.refetch(); }} />
           </Modal>
           <Modal open={!!editing} onClose={() => setEditing(null)} title="Modifier l'évaluation mensuelle">
             {editing && (
               <AssessmentForm classId={classId} yearId={effectiveYearId} initial={editing} defaultType="MONTHLY" onCancel={() => setEditing(null)}
-                onCreated={() => { setEditing(null); notifySuccess("Évaluation modifiée"); assessmentsQuery.refetch(); }} />
+                onCreated={() => { setEditing(null); notifySuccess("Évaluation modifiée"); assessmentsQuery.refetch(); subjectsQuery.refetch(); }} />
             )}
           </Modal>
           <Modal open={!!gradingFor} onClose={() => setGradingFor(null)} title={`Notes — ${gradingFor?.label ?? ""}`}>
