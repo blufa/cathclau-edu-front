@@ -20,7 +20,8 @@ import { useGradeQueueStore } from "@/lib/offline/grade-queue-store";
 import { isNetworkError } from "@/lib/api/errors";
 import { isDesktop } from "@/lib/offline/desktop-runtime";
 import { queueOfflineAssessment } from "@/lib/offline/desktop-assessments";
-import { assignFrancaisToClass, listClassSubjects, listPeriods, listSubjects } from "@/lib/api/academics";
+import { assignFrancaisToClass, getClass, listClassSubjects, listLevels, listPeriods, listSubjects } from "@/lib/api/academics";
+import { classCycle } from "@/lib/academics-grades";
 import { listTeachers } from "@/lib/api/staff";
 import {
   createAssessment,
@@ -112,7 +113,38 @@ export function AssessmentForm({ classId, yearId, initial, onCancel, onCreated, 
   const allSubjects = useCachedQuery(tenantId ? `subjects:${tenantId}` : null, () => listSubjects(), [tenantId]);
   const periodsQuery = useCachedQuery(yearId ? `periods:${yearId}` : null, () => listPeriods(yearId as number), [yearId]);
   const teachersQuery = useCachedQuery(tenantId ? `teachers-all:${tenantId}` : null, listTeachers, [tenantId]);
+  const classQuery = useCachedQuery(`class:${classId}`, () => getClass(classId), [classId]);
+  const levelsQuery = useCachedQuery(tenantId ? `levels:${tenantId}` : null, listLevels, [tenantId]);
   const [loading, setLoading] = useState(false);
+
+  // Cycle de la classe : résolu par le grade précis si connu, sinon par son niveau (§retour
+  // censeur — "les enseignants ont fini de saisir la note de la 10e mais lui il ne voit pas" : des
+  // profs de classes collège à nomenclature libre (grade non renseigné, ex. "10ème") choisissaient
+  // par erreur un trimestre primaire au lieu du semestre collège, les deux périodes coexistant sur
+  // l'année — les notes saisies restent invisibles partout où le filtrage se fait par la bonne
+  // période du cycle). Comme pour `ClasseService.assignFrancais` côté backend, une classe sans
+  // cycle résolu reste en repli "toutes les périodes affichées".
+  const classeCycle = useMemo(() => {
+    const classe = classQuery.data;
+    if (!classe) return null;
+    const byGrade = classCycle(classe.grade);
+    if (byGrade) return byGrade;
+    if (classe.levelId == null) return null;
+    return (levelsQuery.data ?? []).find((lvl) => lvl.id === classe.levelId)?.cycle ?? null;
+  }, [classQuery.data, levelsQuery.data]);
+  const visiblePeriods = useMemo(() => {
+    const all = periodsQuery.data ?? [];
+    if (!classeCycle) return all;
+    const filtered = all.filter((p) => !p.cycle || p.cycle === classeCycle);
+    // En édition, garder la période déjà enregistrée dans la liste même si son cycle ne correspond
+    // plus (ex. évaluation historique mal classée) — sinon le <Select> se retrouve sur une valeur
+    // absente des options et se vide silencieusement au lieu de permettre la correction.
+    if (initial && !filtered.some((p) => p.id === initial.periodId)) {
+      const current = all.find((p) => p.id === initial.periodId);
+      if (current) return [current, ...filtered];
+    }
+    return filtered;
+  }, [periodsQuery.data, classeCycle, initial]);
 
   const subjectName = useMemo(() => new Map((allSubjects.data ?? []).map((s) => [s.id, s.label])), [allSubjects.data]);
   const teacherName = useMemo(() => new Map((teachersQuery.data ?? []).map((t) => [t.id, `${t.firstName} ${t.lastName}`])), [teachersQuery.data]);
@@ -318,7 +350,7 @@ export function AssessmentForm({ classId, yearId, initial, onCancel, onCreated, 
           })}
         </div>
       )}
-      {!periodsQuery.loading && (periodsQuery.data ?? []).length === 0 && (
+      {!periodsQuery.loading && visiblePeriods.length === 0 && (
         <div className="rounded-md bg-warning-50 px-3 py-2 text-sm text-warning-800">
           Aucune période pour cette année. Créez d&apos;abord des <strong>trimestres / semestres</strong> dans « Années scolaires », puis revenez ajouter l&apos;évaluation.
         </div>
@@ -327,7 +359,7 @@ export function AssessmentForm({ classId, yearId, initial, onCancel, onCreated, 
         <Label>Période <span className="text-error-500">*</span></Label>
         <Select value={v.periodId} onChange={(e) => setValue("periodId", e.target.value)}>
           <option value="">— Choisir —</option>
-          {(periodsQuery.data ?? []).map((p) => (<option key={p.id} value={p.id} disabled={p.closed}>{p.label}{p.closed ? " (clôturée)" : ""}</option>))}
+          {visiblePeriods.map((p) => (<option key={p.id} value={p.id} disabled={p.closed}>{p.label}{p.closed ? " (clôturée)" : ""}</option>))}
         </Select>
         {errors.periodId && <p className="text-xs text-error-600">{errors.periodId.message}</p>}
       </Field>
