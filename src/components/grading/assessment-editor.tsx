@@ -245,7 +245,13 @@ export function AssessmentForm({ classId, yearId, initial, onCancel, onCreated, 
         const hasFrancais = subjectIds.some((sid) => isBareFrancais(subjectName.get(Number(sid))));
         if (hasFrancais) {
           let siblings = classSubjects.filter((cm) => isSingleValueOnlySubject(subjectName.get(cm.subjectId)));
-          if (siblings.length === 0) {
+          // < 2 (pas seulement === 0) : si une seule des deux matières a déjà été affectée par le
+          // passé (ex. configuration partielle, ou l'autre a été retirée entre-temps) — §retour
+          // utilisateur réel : "il va créer Français (Rédaction) seulement" — il ne fallait pas
+          // considérer la classe comme "déjà configurée" avec une seule des deux présentes.
+          // assignFrancaisToClass est idempotent par matière (vérifié : rappeler l'affectation
+          // quand Rédaction existe déjà ajoute Dictée sans dupliquer ni perturber Rédaction).
+          if (siblings.length < 2) {
             // assignFrancaisToClass vient tout juste de créer la/les matière(s) : leur libellé n'est
             // pas encore dans le cache local `subjectName` (chargé une fois au montage du formulaire)
             // — inutile de re-vérifier isSingleValueOnlySubject ici, on fait confiance au résultat du
