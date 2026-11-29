@@ -79,6 +79,14 @@ export function assignClassSubject(classId: number, subjectId: number, teacherId
     query: { subjectId, teacherId, coefficient, code, specialty },
   });
 }
+/** Affecte "Français" à la classe en un seul geste (§retour utilisateur) : crée/affecte
+ * automatiquement "Dictée et Questions" + "Rédaction" au collège (coefficients officiels MEPUA), ou
+ * une seule matière "Français" au lycée (coefficient selon la série) — jamais à choisir soi-même. */
+export function assignFrancaisToClass(classId: number, teacherId?: number, code?: string, specialty?: boolean): Promise<ClasseMatiere[]> {
+  return api.post<ClasseMatiere[]>(`/academics/classes/${classId}/subjects/francais`, undefined, {
+    query: { teacherId, code, specialty },
+  });
+}
 /** Codes déjà attribués pour cette matière (ex. CH1, CH2), toutes classes confondues — pour la grille horaire. */
 export function getTeacherCodesForSubject(subjectId: number): Promise<ClasseMatiere[]> {
   return api.get<ClasseMatiere[]>(`/academics/subjects/${subjectId}/teacher-codes`);
