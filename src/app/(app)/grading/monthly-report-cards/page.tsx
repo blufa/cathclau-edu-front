@@ -98,11 +98,16 @@ export default function MonthlyReportCardsPage() {
 
   // Centralisateur de classe pour ce mois (§censeur) — même aperçu imprimable (FilePreview +
   // autoPrint) que le centralisateur semestriel sur /grading/report-cards, pour une UX cohérente.
+  // (Re)génère lui-même les bulletins côté backend à partir des notes actuellement saisies (§retour
+  // utilisateur : "dès que les notes sont saisies, le centralisateur doit commencer à faire le
+  // calcul, même avant de générer les bulletins") — rafraîchit donc aussi la liste des bulletins
+  // individuels ci-dessous, qui n'a plus besoin d'un clic séparé sur "Générer pour la classe".
   async function centralizer() {
     if (!classId) return;
     setCentralizerLoading(true);
     try {
       setPreview({ url: await getMonthlyCentralizerPdfObjectUrl(classId, month), title: "Centralisateur de classe" });
+      cardsQuery.refetch();
     } catch (err) { notifyError(err); } finally { setCentralizerLoading(false); }
   }
 
@@ -152,13 +157,20 @@ export default function MonthlyReportCardsPage() {
       </div>
 
       {classId && (
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" loading={centralizerLoading} onClick={centralizer}>
-            Centralisateur (PDF)
-          </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canManage && (
+            <Button variant="secondary" loading={centralizerLoading} onClick={centralizer}>
+              Centralisateur (PDF)
+            </Button>
+          )}
           <Button variant="secondary" loading={bulkPdfLoading} disabled={(cardsQuery.data ?? []).length === 0} onClick={bulkPdf}>
             Imprimer tous les bulletins (planche PDF)
           </Button>
+          {!cardsQuery.loading && (cardsQuery.data ?? []).length === 0 && (
+            <p className="text-xs text-warning-600">
+              Cliquez sur « Centralisateur » ou « Générer pour la classe » pour ce mois.
+            </p>
+          )}
         </div>
       )}
 

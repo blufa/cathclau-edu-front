@@ -163,7 +163,7 @@ export function printBadgeSheet(node: HTMLElement) {
  * au rendu de la page principale, c'est `window.print()` SUR LA FENÊTRE PRINCIPALE qui déclenche
  * l'impression, jamais l'iframe elle-même — ce qui fonctionne identiquement sur web et sur desktop.
  */
-export function stageFilePrintRoot(url: string, kind: "pdf" | "image" = "pdf"): () => void {
+export function stageFilePrintRoot(url: string, kind: "pdf" | "image" = "pdf", autoPrint = false): () => void {
   const root = document.createElement("div");
   root.id = "app-print-root";
   let el: HTMLIFrameElement | HTMLImageElement;
@@ -202,10 +202,34 @@ export function stageFilePrintRoot(url: string, kind: "pdf" | "image" = "pdf"): 
   document.head.appendChild(style);
 
   let removed = false;
-  return function unstage() {
+  function unstage() {
     if (removed) return;
     removed = true;
     root.remove();
     style.remove();
-  };
+  }
+
+  // Impression automatique dès que CET élément précis (pas l'aperçu <iframe> visible dans
+  // FilePreview, qui charge indépendamment la même URL en parallèle) a fini de charger — §retour
+  // utilisateur : "dès que je clique sur imprimer bulletin, l'imprimante doit déclencher directement
+  // l'impression". Sur le webview desktop (Tauri), c'est CE nœud (staged ici) qui est réellement
+  // imprimé par `window.print()`, jamais l'aperçu — déclencher avant qu'il ait fini de charger
+  // sortirait une page vide.
+  if (autoPrint) {
+    let printed = false;
+    function triggerPrint() {
+      if (printed) return;
+      printed = true;
+      window.addEventListener("afterprint", unstage, { once: true });
+      window.print();
+      // Filet de sécurité : certains OS/imprimantes virtuelles ne déclenchent jamais `afterprint`.
+      setTimeout(unstage, 10000);
+    }
+    el.addEventListener("load", triggerPrint, { once: true });
+    el.addEventListener("error", triggerPrint, { once: true });
+    // Filet de sécurité si ni "load" ni "error" ne se déclenchent jamais sur ce webview.
+    setTimeout(triggerPrint, 4000);
+  }
+
+  return unstage;
 }
