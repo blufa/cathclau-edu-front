@@ -159,6 +159,11 @@ export function AssessmentForm({ classId, yearId, initial, onCancel, onCreated, 
 
   const [subjectIds, setSubjectIds] = useState<string[]>(initial ? [String(initial.subjectId)] : []);
   const [subjectError, setSubjectError] = useState<string | null>(null);
+  // "Français" coché seul se transforme en deux évaluations (Dictée et Questions coef 2, Rédaction
+  // coef 1 — jamais le même coefficient) avant même l'envoi : demander ici UN coefficient pour "la"
+  // matière n'a pas de sens et serait de toute façon ignoré (§retour utilisateur : "pourtant les deux
+  // sous matières de Français n'ont pas les mêmes coefficients").
+  const francaisBareSelected = subjectIds.length === 1 && isBareFrancais(subjectName.get(Number(subjectIds[0])));
   // Coefficient par matière, modifiable par l'utilisateur quand plusieurs matières sont choisies
   // (§retour utilisateur : "il ne donne pas la possibilité d'ajouter le coefficient de la matière"
   // quand toutes les matières sont cochées) — initialisé à la valeur automatique (classe puis matière)
@@ -328,7 +333,7 @@ export function AssessmentForm({ classId, yearId, initial, onCancel, onCreated, 
       {subjectIds.length > 0 && (
         <div className="rounded-lg bg-gray-50 px-3 py-2 text-sm">
           <p className="mb-1 text-xs font-medium text-gray-500">
-            Enseignant(s) — affecté(s) à cette classe{subjectIds.length > 1 ? " · coefficient par matière" : ""}
+            Enseignant(s) — affecté(s) à cette classe{(subjectIds.length > 1 || francaisBareSelected) ? " · coefficient par matière" : ""}
           </p>
           {subjectIds.map((sid) => {
             const cm = classSubjects.find((c) => String(c.subjectId) === sid);
@@ -391,8 +396,12 @@ export function AssessmentForm({ classId, yearId, initial, onCancel, onCreated, 
           <Label>Note sur</Label>
           <Input type="number" min={1} value={v.maxScore} onChange={(e) => setValue("maxScore", Number(e.target.value))} />
         </Field>
-        {subjectIds.length > 1 ? (
-          <div className="flex items-end pb-2 text-xs text-gray-500">Coefficient : réglable par matière ci-dessus.</div>
+        {subjectIds.length > 1 || francaisBareSelected ? (
+          <div className="flex items-end pb-2 text-xs text-gray-500">
+            {francaisBareSelected
+              ? "Coefficients fixés par matière (Dictée et Questions, Rédaction)."
+              : "Coefficient : réglable par matière ci-dessus."}
+          </div>
         ) : (
           <Field>
             <Label>Coefficient</Label>
