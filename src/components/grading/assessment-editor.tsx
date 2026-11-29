@@ -20,7 +20,7 @@ import { useGradeQueueStore } from "@/lib/offline/grade-queue-store";
 import { isNetworkError } from "@/lib/api/errors";
 import { isDesktop } from "@/lib/offline/desktop-runtime";
 import { queueOfflineAssessment } from "@/lib/offline/desktop-assessments";
-import { listClassSubjects, listPeriods, listSubjects } from "@/lib/api/academics";
+import { assignFrancaisToClass, listClassSubjects, listPeriods, listSubjects } from "@/lib/api/academics";
 import { listTeachers } from "@/lib/api/staff";
 import {
   createAssessment,
@@ -186,34 +186,64 @@ export function AssessmentForm({ classId, yearId, initial, onCancel, onCreated, 
 
   async function submit(values: FormValues) {
     if (subjectIds.length === 0) { setSubjectError("Choisissez au moins une matière"); return; }
-    // "Français" (libellé nu) n'est jamais notée directement (§retour utilisateur) — à la création,
-    // elle est remplacée par les deux vraies matières (Dictée et Questions / Rédaction) affectées à
-    // la classe, pour créer les deux évaluations d'un coup. Non applicable en modification (une
-    // évaluation existante ne change jamais de matière).
-    let effectiveSubjectIds = subjectIds;
-    if (!isEdit) {
-      const hasFrancais = subjectIds.some((sid) => isBareFrancais(subjectName.get(Number(sid))));
-      if (hasFrancais) {
-        const siblings = classSubjects.filter((cm) => isSingleValueOnlySubject(subjectName.get(cm.subjectId)));
-        if (siblings.length === 0) {
-          setSubjectError("Configurez d'abord les matières Dictée et Questions / Rédaction pour cette classe (Classes → Matières).");
-          return;
-        }
-        const others = subjectIds.filter((sid) => !isBareFrancais(subjectName.get(Number(sid))));
-        effectiveSubjectIds = Array.from(new Set([...others, ...siblings.map((cm) => String(cm.subjectId))]));
-      }
-    }
     setLoading(true);
     try {
+      // "Français" (libellé nu) n'est jamais notée directement (§retour utilisateur : "je dois plus
+      // créer Dictée Question/Rédaction, moi je crée seulement Français") — à la création, elle est
+      // remplacée par les deux vraies matières (Dictée et Questions / Rédaction). Si la classe ne les
+      // a pas encore (première fois), on les affecte automatiquement ici même (assignFrancaisToClass,
+      // déjà utilisé depuis Classes → Matières) — aucune configuration préalable à faire soi-même.
+      // Non applicable en modification (une évaluation existante ne change jamais de matière).
+      let effectiveSubjectIds = subjectIds;
+      let lookupClassSubjects: ClasseMatiere[] = classSubjects;
+      if (!isEdit) {
+        const hasFrancais = subjectIds.some((sid) => isBareFrancais(subjectName.get(Number(sid))));
+        if (hasFrancais) {
+          let siblings = classSubjects.filter((cm) => isSingleValueOnlySubject(subjectName.get(cm.subjectId)));
+          if (siblings.length === 0) {
+            // assignFrancaisToClass vient tout juste de créer la/les matière(s) : leur libellé n'est
+            // pas encore dans le cache local `subjectName` (chargé une fois au montage du formulaire)
+            // — inutile de re-vérifier isSingleValueOnlySubject ici, on fait confiance au résultat du
+            // backend, qui a déjà résolu la bonne correspondance.
+            // Professeur : reprend celui déjà affecté sur "Français" lui-même (le déclencheur) si
+            // possible — teacher_id est obligatoire sur une évaluation, jamais celui de l'utilisateur
+            // connecté (souvent un admin, sans teacherId) qui créerait une évaluation sans professeur.
+            const francaisCm = classSubjects.find((cm) => isBareFrancais(subjectName.get(cm.subjectId)));
+            const assigned = await assignFrancaisToClass(classId, francaisCm?.teacherId ?? user?.teacherId ?? undefined);
+            siblings = assigned;
+            lookupClassSubjects = [...classSubjects, ...assigned];
+            if (siblings.length === 0) {
+              setSubjectError("Impossible de configurer automatiquement Dictée et Questions / Rédaction pour cette classe — vérifiez Classes → Matières.");
+              setLoading(false);
+              return;
+            }
+          }
+          // Un professeur est obligatoire pour créer une évaluation — un message clair plutôt que
+          // l'erreur générique du serveur si Dictée/Rédaction n'ont encore aucun professeur affecté
+          // (ex. "Français" lui-même n'en a pas non plus).
+          if (siblings.some((cm) => cm.teacherId == null)) {
+            setSubjectError("Affectez d'abord un professeur à Dictée et Questions / Rédaction pour cette classe (Classes → Matières).");
+            setLoading(false);
+            return;
+          }
+          const others = subjectIds.filter((sid) => !isBareFrancais(subjectName.get(Number(sid))));
+          effectiveSubjectIds = Array.from(new Set([...others, ...siblings.map((cm) => String(cm.subjectId))]));
+        }
+      }
       const multi = effectiveSubjectIds.length > 1;
       const build = (sid: string): AssessmentInput => {
-        const cm = classSubjects.find((c) => String(c.subjectId) === sid);
+        const cm = lookupClassSubjects.find((c) => String(c.subjectId) === sid);
         return {
           classId, subjectId: Number(sid), teacherId: cm?.teacherId ?? null,
           periodId: Number(values.periodId), type: values.type as AssessmentType,
           label: values.label,
           date: values.date || null,
-          coefficient: multi ? (Number(coefficients[sid]) || coefFor(sid)) : Number(values.coefficient),
+          // cm?.coefficient en priorité (couvre les matières Dictée/Rédaction tout juste affectées
+          // automatiquement ci-dessus, pas encore connues de coefFor() qui lit l'état classSubjects
+          // figé au chargement du formulaire) — coefFor() reste le repli pour les autres cas.
+          coefficient: multi
+            ? (Number(coefficients[sid]) || (cm?.coefficient != null ? Number(cm.coefficient) : coefFor(sid)))
+            : Number(values.coefficient),
           maxScore: Number(values.maxScore),
         };
       };
