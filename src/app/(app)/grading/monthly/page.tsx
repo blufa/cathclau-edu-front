@@ -298,12 +298,25 @@ export default function MonthlyEvaluationsPage() {
         <>
           <Modal open={creating} onClose={() => setCreating(false)} title="Nouvelle évaluation mensuelle">
             <AssessmentForm classId={classId} yearId={effectiveYearId} defaultType="MONTHLY" onCancel={() => setCreating(false)}
-              onCreated={() => { setCreating(false); notifySuccess("Évaluation mensuelle créée"); assessmentsQuery.refetch(); subjectsQuery.refetch(); }} />
+              onCreated={async () => {
+                // Même raison que /grading (voir son onCreated) : attendre le rafraîchissement
+                // des matières avant de fermer/notifier, pour que Dictée/Rédaction
+                // auto-provisionnées soient déjà connues de componentLabels/findFrancaisSibling.
+                await subjectsQuery.refetch();
+                await assessmentsQuery.refetch();
+                setCreating(false);
+                notifySuccess("Évaluation mensuelle créée");
+              }} />
           </Modal>
           <Modal open={!!editing} onClose={() => setEditing(null)} title="Modifier l'évaluation mensuelle">
             {editing && (
               <AssessmentForm classId={classId} yearId={effectiveYearId} initial={editing} defaultType="MONTHLY" onCancel={() => setEditing(null)}
-                onCreated={() => { setEditing(null); notifySuccess("Évaluation modifiée"); assessmentsQuery.refetch(); subjectsQuery.refetch(); }} />
+                onCreated={async () => {
+                  await subjectsQuery.refetch();
+                  await assessmentsQuery.refetch();
+                  setEditing(null);
+                  notifySuccess("Évaluation modifiée");
+                }} />
             )}
           </Modal>
           <Modal open={!!gradingFor} onClose={() => setGradingFor(null)} title={`Notes — ${gradingFor?.label ?? ""}`}>

@@ -153,9 +153,17 @@ export function AssessmentForm({ classId, yearId, initial, onCancel, onCreated, 
   // celles d'un collègue affecté à la même classe (ex. composition commune créée par l'admin).
   const isAdminOrDirector = hasRole(user, "SCHOOL_ADMIN", "DIRECTOR");
   const isTeacherRole = hasRole(user, "TEACHER");
-  const visibleClassSubjects = isTeacherRole && !isAdminOrDirector
+  const roleFilteredSubjects = isTeacherRole && !isAdminOrDirector
     ? classSubjects.filter((cm) => cm.teacherId === user?.teacherId)
     : classSubjects;
+  // "Dictée et Questions"/"Rédaction" ne doivent jamais être choisies directement dans cette liste
+  // — "Français" (le déclencheur) reste le seul point d'entrée visible pour un professeur, sinon il
+  // risque de les cocher lui-même directement (§retour utilisateur réel : "pour ces deux [matières]
+  // ça ne doit plus s'afficher, sinon un professeur va le choisir"). Exception : en édition d'une
+  // évaluation existante qui pointe déjà sur l'une d'elles (créée avant cette règle, ou cas
+  // historique) — la garder visible plutôt que de faire disparaître la matière sélectionnée.
+  const visibleClassSubjects = roleFilteredSubjects.filter((cm) =>
+    !isSingleValueOnlySubject(subjectName.get(cm.subjectId)) || (isEdit && initial?.subjectId === cm.subjectId));
 
   const [subjectIds, setSubjectIds] = useState<string[]>(initial ? [String(initial.subjectId)] : []);
   const [subjectError, setSubjectError] = useState<string | null>(null);
