@@ -27,9 +27,11 @@ export function FilePreview({
   title?: string;
   open: boolean;
   onClose: () => void;
-  /** Déclenche l'impression automatiquement dès que le PDF est chargé (web uniquement) — utilisé par
-   * "Imprimer tous les reçus" (§retour comptable) : un seul clic doit lancer l'impression directement,
-   * sans que l'utilisateur ait en plus à cliquer sur "Imprimer" dans cet aperçu. */
+  /** Déclenche l'impression automatiquement dès que le document est prêt (web ET desktop) — utilisé
+   * par "Imprimer tous les reçus"/"bulletins" (§retour comptable, §retour utilisateur) : un seul
+   * clic doit lancer l'impression directement, sans que l'utilisateur ait en plus à cliquer sur
+   * "Imprimer" dans cet aperçu. Sur desktop, c'est le nœud staged par `stageFilePrintRoot`
+   * ci-dessous qui porte réellement l'auto-impression (jamais l'aperçu visible). */
   autoPrint?: boolean;
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -53,9 +55,9 @@ export function FilePreview({
   // stageFilePrintRoot partout : pas d'iframe en jeu, jamais eu ce problème.
   useEffect(() => {
     if (!open || !url) return;
-    if (image) return stageFilePrintRoot(url, "image");
-    if (pdf && isDesktop()) return stageFilePrintRoot(url, "pdf");
-  }, [open, pdf, image, url]);
+    if (image) return stageFilePrintRoot(url, "image", autoPrint);
+    if (pdf && isDesktop()) return stageFilePrintRoot(url, "pdf", autoPrint);
+  }, [open, pdf, image, url, autoPrint]);
 
   // Focus natif sur l'iframe dès l'affichage (web uniquement) : pour que Ctrl+P — qui déclenche
   // nativement l'impression du cadre ayant le focus, sans JS dédié à l'écoute de cette touche — cible
