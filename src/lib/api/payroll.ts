@@ -228,10 +228,11 @@ export function generatePayslipFromTimetable(
 export function generatePayslipFromManualHours(
   teacherId: number, year: number, month: number, normalMinutes: number, examMinutes: number,
   teacherName?: string | null, teacherPhone?: string | null, bankAccount?: string | null,
+  ignoreRealizedHours?: boolean,
 ): Promise<Payslip> {
   return api.post<Payslip>(`/payroll/teachers/${teacherId}/payslip-manual-hours`,
     { teacherName: teacherName ?? null, teacherPhone: teacherPhone ?? null, bankAccount: bankAccount ?? null,
-      normalMinutes, examMinutes },
+      normalMinutes, examMinutes, ignoreRealizedHours: ignoreRealizedHours ?? false },
     { query: { year, month } });
 }
 
