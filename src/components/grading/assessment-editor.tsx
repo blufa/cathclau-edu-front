@@ -153,9 +153,17 @@ export function AssessmentForm({ classId, yearId, initial, onCancel, onCreated, 
   // celles d'un collègue affecté à la même classe (ex. composition commune créée par l'admin).
   const isAdminOrDirector = hasRole(user, "SCHOOL_ADMIN", "DIRECTOR");
   const isTeacherRole = hasRole(user, "TEACHER");
-  const visibleClassSubjects = isTeacherRole && !isAdminOrDirector
+  const roleFilteredSubjects = isTeacherRole && !isAdminOrDirector
     ? classSubjects.filter((cm) => cm.teacherId === user?.teacherId)
     : classSubjects;
+  // "Dictée et Questions"/"Rédaction" ne doivent jamais être choisies directement dans cette liste
+  // — "Français" (le déclencheur) reste le seul point d'entrée visible pour un professeur, sinon il
+  // risque de les cocher lui-même directement (§retour utilisateur réel : "pour ces deux [matières]
+  // ça ne doit plus s'afficher, sinon un professeur va le choisir"). Exception : en édition d'une
+  // évaluation existante qui pointe déjà sur l'une d'elles (créée avant cette règle, ou cas
+  // historique) — la garder visible plutôt que de faire disparaître la matière sélectionnée.
+  const visibleClassSubjects = roleFilteredSubjects.filter((cm) =>
+    !isSingleValueOnlySubject(subjectName.get(cm.subjectId)) || (isEdit && initial?.subjectId === cm.subjectId));
 
   const [subjectIds, setSubjectIds] = useState<string[]>(initial ? [String(initial.subjectId)] : []);
   const [subjectError, setSubjectError] = useState<string | null>(null);
@@ -237,7 +245,13 @@ export function AssessmentForm({ classId, yearId, initial, onCancel, onCreated, 
         const hasFrancais = subjectIds.some((sid) => isBareFrancais(subjectName.get(Number(sid))));
         if (hasFrancais) {
           let siblings = classSubjects.filter((cm) => isSingleValueOnlySubject(subjectName.get(cm.subjectId)));
-          if (siblings.length === 0) {
+          // < 2 (pas seulement === 0) : si une seule des deux matières a déjà été affectée par le
+          // passé (ex. configuration partielle, ou l'autre a été retirée entre-temps) — §retour
+          // utilisateur réel : "il va créer Français (Rédaction) seulement" — il ne fallait pas
+          // considérer la classe comme "déjà configurée" avec une seule des deux présentes.
+          // assignFrancaisToClass est idempotent par matière (vérifié : rappeler l'affectation
+          // quand Rédaction existe déjà ajoute Dictée sans dupliquer ni perturber Rédaction).
+          if (siblings.length < 2) {
             // assignFrancaisToClass vient tout juste de créer la/les matière(s) : leur libellé n'est
             // pas encore dans le cache local `subjectName` (chargé une fois au montage du formulaire)
             // — inutile de re-vérifier isSingleValueOnlySubject ici, on fait confiance au résultat du
