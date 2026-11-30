@@ -67,6 +67,7 @@ import { SearchableSelect, type SearchableOption } from "@/components/ui/searcha
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { DataTable, type Column } from "@/components/ui/data-table";
+import { Pagination } from "@/components/ui/pagination";
 import { Reveal } from "@/components/public/reveal";
 import { confirmAction, notifyError, notifySuccess } from "@/lib/feedback";
 import { openPdfInApp } from "@/lib/open-pdf";
@@ -148,6 +149,27 @@ function PayslipsTab() {
   const [status, setStatus] = useState<Payslip["status"] | "">("");
   const q = useQuery(() => listPayslips({ status: status || undefined }), [status]);
 
+  // Filtre par mois (§retour utilisateur : "mettre un filtre par mois") — sur periodStart en
+  // priorité, avec repli sur periodLabel (voir parsePeriodLabel) pour les fiches générées avant
+  // qu'il soit systématiquement renseigné.
+  const [month, setMonth] = useState("");
+  const filteredRows = useMemo(() => {
+    const all = q.data ?? [];
+    if (!month) return all;
+    return all.filter((p) => {
+      if (p.periodStart) return p.periodStart.slice(0, 7) === month;
+      const parsed = parsePeriodLabel(p.periodLabel);
+      return parsed ? `${parsed.year}-${String(parsed.month).padStart(2, "0")}` === month : false;
+    });
+  }, [q.data, month]);
+  // Pagination (§retour utilisateur : "il faut me paginer la liste des fiches de paie") — 20
+  // lignes/page, réinitialisée au changement de filtre.
+  const PAGE_SIZE = 20;
+  const [page, setPage] = useState(0);
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+  const effectivePage = Math.min(page, totalPages - 1);
+  const pageRows = filteredRows.slice(effectivePage * PAGE_SIZE, (effectivePage + 1) * PAGE_SIZE);
+
   const [batchOpen, setBatchOpen] = useState(false);
   const [linesFor, setLinesFor] = useState<Payslip | null>(null);
   const [notifying, setNotifying] = useState(false);
@@ -190,7 +212,7 @@ function PayslipsTab() {
       return next;
     });
   }
-  const rows = q.data ?? [];
+  const rows = pageRows;
   const selectableDraft = rows.filter((p) => selected.has(p.id) && p.status === "DRAFT").map((p) => p.id);
   const selectableValidated = rows.filter((p) => selected.has(p.id) && p.status === "VALIDATED").map((p) => p.id);
 
@@ -239,10 +261,14 @@ function PayslipsTab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Select className="max-w-[200px]" value={status} onChange={(e) => setStatus(e.target.value as Payslip["status"] | "")}>
-          <option value="">Tous les statuts</option>
-          {(Object.keys(PAYSLIP_STATUS_LABEL) as Payslip["status"][]).map((s) => (<option key={s} value={s}>{PAYSLIP_STATUS_LABEL[s]}</option>))}
-        </Select>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select className="max-w-[200px]" value={status} onChange={(e) => { setStatus(e.target.value as Payslip["status"] | ""); setPage(0); }}>
+            <option value="">Tous les statuts</option>
+            {(Object.keys(PAYSLIP_STATUS_LABEL) as Payslip["status"][]).map((s) => (<option key={s} value={s}>{PAYSLIP_STATUS_LABEL[s]}</option>))}
+          </Select>
+          <Input type="month" className="max-w-[160px]" value={month} onChange={(e) => { setMonth(e.target.value); setPage(0); }} />
+          {month && <button type="button" className="text-xs text-gray-500 hover:underline" onClick={() => setMonth("")}>Effacer le mois</button>}
+        </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" loading={notifying} leftSection={<Megaphone className="h-4 w-4" />} onClick={notifyStaffSalariesAvailable}>
             Notifier salaires disponibles
@@ -302,6 +328,10 @@ function PayslipsTab() {
             ))}
           </TBody>
         </Table>
+      )}
+
+      {!q.loading && filteredRows.length > 0 && (
+        <Pagination page={effectivePage} totalPages={totalPages} totalElements={filteredRows.length} onPageChange={setPage} />
       )}
 
       <Modal open={batchOpen} onClose={() => setBatchOpen(false)} title="Générer les fiches de paie en lot">
