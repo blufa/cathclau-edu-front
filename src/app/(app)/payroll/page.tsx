@@ -1091,6 +1091,11 @@ function TeacherCompensationPanel({ teacherId, teachers, onBack }: {
   const [manualHoursOpen, setManualHoursOpen] = useState(false);
   const [manualNormalHours, setManualNormalHours] = useState<number | string>(0);
   const [manualExamHours, setManualExamHours] = useState<number | string>(0);
+  // Les séances sont programmées au fur et à mesure (jamais toutes d'un coup) : une fiche DRAFT à 0
+  // GNF a souvent déjà été générée depuis des séances réalisées incomplètes. Le comptable n'a jamais
+  // à calculer "combien d'heures il reste à ajouter" — cette case ignore purement et simplement les
+  // heures réalisées et remplace la fiche déjà là par une fiche neuve calculée depuis ces heures-ci.
+  const [ignoreRealizedHours, setIgnoreRealizedHours] = useState(false);
   const [genManualLoading, setGenManualLoading] = useState(false);
   async function genPayslipManual() {
     setGenManualLoading(true);
@@ -1101,11 +1106,12 @@ function TeacherCompensationPanel({ teacherId, teachers, onBack }: {
       const examMinutes = Math.round(Number(manualExamHours || 0) * 60);
       await generatePayslipFromManualHours(tid, y, m, normalMinutes, examMinutes,
         teacherName ? `${teacherName.firstName} ${teacherName.lastName}` : null,
-        teacherName?.phone ?? null, teacherName?.bankAccount ?? null);
+        teacherName?.phone ?? null, teacherName?.bankAccount ?? null, ignoreRealizedHours);
       notifySuccess("Fiche de paie générée avec les heures saisies manuellement (onglet Fiches de paie)");
       setManualHoursOpen(false);
       setManualNormalHours(0);
       setManualExamHours(0);
+      setIgnoreRealizedHours(false);
     } catch (e) { notifyError(e); } finally { setGenManualLoading(false); }
   }
 
@@ -1186,6 +1192,14 @@ function TeacherCompensationPanel({ teacherId, teachers, onBack }: {
                             onChange={(e) => setManualExamHours(e.target.value)} />
                         </Field>
                       </div>
+                      <label className="flex items-start gap-2 text-xs text-gray-600">
+                        <Checkbox checked={ignoreRealizedHours} onChange={() => setIgnoreRealizedHours((v) => !v)} />
+                        <span>
+                          Une fiche a déjà été générée ce mois depuis des séances réalisées (même
+                          incomplètes) ? Cochez pour la remplacer par ces heures-ci — pas besoin de
+                          calculer le reliquat d&apos;heures restant.
+                        </span>
+                      </label>
                       <div className="flex justify-end gap-2">
                         <Button size="sm" variant="ghost" onClick={() => setManualHoursOpen(false)}>Annuler</Button>
                         <Button size="sm" onClick={genPayslipManual} loading={genManualLoading}
