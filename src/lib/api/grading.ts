@@ -215,6 +215,18 @@ export function getMonthlyCentralizerPdfObjectUrl(classId: number, yearMonth: st
   return api.blobUrl(`/grading/monthly-report-cards/class/${classId}/month/${yearMonth}/centralisateur/download`);
 }
 
+/** Fiche de résultat de classe (PDF) : N°, Matricule, Prénoms et Nom, Moyenne, Rang — classée par
+ * ordre de MÉRITE (§retour fondateur, "Le Principal" : contrairement au centralisateur ci-dessus,
+ * désormais classé par ordre alphabétique). */
+export function getClassResultSheetPdfObjectUrl(classId: number, academicYearId: number): Promise<string> {
+  return api.blobUrl(`/grading/report-cards/class/${classId}/year/${academicYearId}/fiche-resultat/download`);
+}
+
+/** Même fiche de résultat, pour un mois (§censeur). */
+export function getMonthlyResultSheetPdfObjectUrl(classId: number, yearMonth: string): Promise<string> {
+  return api.blobUrl(`/grading/monthly-report-cards/class/${classId}/month/${yearMonth}/fiche-resultat/download`);
+}
+
 /** Planche de bulletins mensuels (§censeur) — tous les bulletins déjà générés d'une classe pour un
  * mois, concaténés en un seul PDF imprimable d'un coup. */
 export function getMonthlyReportCardsBulkPdfObjectUrl(classId: number, yearMonth: string): Promise<string> {

@@ -18,6 +18,7 @@ import {
   getMonthlyReportCardLines,
   getMonthlyReportCardPdfObjectUrl,
   getMonthlyReportCardsBulkPdfObjectUrl,
+  getMonthlyResultSheetPdfObjectUrl,
   listMonthlyReportCards,
   setMonthlyReportCardComment,
 } from "@/lib/api/grading";
@@ -75,6 +76,7 @@ export default function MonthlyReportCardsPage() {
   const [detail, setDetail] = useState<MonthlyReportCard | null>(null);
   const [pdfLoadingId, setPdfLoadingId] = useState<number | null>(null);
   const [centralizerLoading, setCentralizerLoading] = useState(false);
+  const [resultSheetLoading, setResultSheetLoading] = useState(false);
   const [bulkPdfLoading, setBulkPdfLoading] = useState(false);
   const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null);
 
@@ -109,6 +111,18 @@ export default function MonthlyReportCardsPage() {
       setPreview({ url: await getMonthlyCentralizerPdfObjectUrl(classId, month), title: "Centralisateur de classe" });
       cardsQuery.refetch();
     } catch (err) { notifyError(err); } finally { setCentralizerLoading(false); }
+  }
+
+  // Fiche de résultat de classe pour ce mois (§retour fondateur, "Le Principal") : N°, Matricule,
+  // Prénoms et Nom, Moyenne, Rang — classée par ordre de MÉRITE, contrairement au centralisateur
+  // ci-dessus (désormais alphabétique).
+  async function resultSheet() {
+    if (!classId) return;
+    setResultSheetLoading(true);
+    try {
+      setPreview({ url: await getMonthlyResultSheetPdfObjectUrl(classId, month), title: "Fiche de résultat" });
+      cardsQuery.refetch();
+    } catch (err) { notifyError(err); } finally { setResultSheetLoading(false); }
   }
 
   // Planche de bulletins (§retour utilisateur : "aussi en planche") — tous les bulletins déjà
@@ -161,6 +175,11 @@ export default function MonthlyReportCardsPage() {
           {canManage && (
             <Button variant="secondary" loading={centralizerLoading} onClick={centralizer}>
               Centralisateur (PDF)
+            </Button>
+          )}
+          {canManage && (
+            <Button variant="secondary" loading={resultSheetLoading} onClick={resultSheet}>
+              Fiche de résultat (PDF)
             </Button>
           )}
           <Button variant="secondary" loading={bulkPdfLoading} disabled={(cardsQuery.data ?? []).length === 0} onClick={bulkPdf}>
