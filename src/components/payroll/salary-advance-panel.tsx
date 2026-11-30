@@ -20,9 +20,29 @@ import { Spinner } from "@/components/ui/spinner";
 import { Input, Label, Field, MoneyInput } from "@/components/ui/input";
 import { SearchableSelect, type SearchableOption } from "@/components/ui/searchable-select";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { Pagination } from "@/components/ui/pagination";
 import { confirmAction, notifyError, notifySuccess } from "@/lib/feedback";
 import { openPdfInApp } from "@/lib/open-pdf";
 import { formatGNF } from "@/lib/format";
+
+const MONTHS_FR = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
+  "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+
+/** "2026-11-15T09:00:00" → "Novembre 2026" — colonne Mois (§retour utilisateur : "ajouter la
+ * colonne mois aussi"). */
+function monthLabel(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return `${MONTHS_FR[d.getMonth()]} ${d.getFullYear()}`;
+}
+/** "2026-11-15T09:00:00" → "2026-11", pour comparer à la valeur d'un <input type="month">. */
+function monthKey(iso: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
 
 const STATUS_TONE: Record<SalaryAdvance["status"], "gray" | "indigo" | "green"> = {
   ACTIVE: "indigo", REPAID: "green", CANCELLED: "gray",
@@ -70,6 +90,19 @@ export function SalaryAdvancePanel() {
   }, [teachers, employees]);
 
   const q = useQuery(listSalaryAdvances, []);
+  // Filtre par mois + pagination (§retour utilisateur : "il faut paginer l'avance sur salaire,
+  // mettre le filtre par mois") — sur la date d'octroi (grantedAt).
+  const [month, setMonth] = useState("");
+  const filteredItems = useMemo(() => {
+    const all = q.data ?? [];
+    if (!month) return all;
+    return all.filter((a) => monthKey(a.grantedAt) === month);
+  }, [q.data, month]);
+  const PAGE_SIZE = 20;
+  const [page, setPage] = useState(0);
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const effectivePage = Math.min(page, totalPages - 1);
+  const pageItems = filteredItems.slice(effectivePage * PAGE_SIZE, (effectivePage + 1) * PAGE_SIZE);
   const [open, setOpen] = useState(false);
   const [personKey, setPersonKey] = useState("");
   const [amount, setAmount] = useState(0);
@@ -111,27 +144,35 @@ export function SalaryAdvancePanel() {
     catch (err) { notifyError(err); }
   }
 
-  const items = q.data ?? [];
+  const items = pageItems;
 
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-gray-200 bg-white">
-        <div className="flex items-center justify-end border-b border-gray-100 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input type="month" className="max-w-[160px]" value={month}
+              onChange={(e) => { setMonth(e.target.value); setPage(0); }} />
+            {month && <button type="button" className="text-xs text-gray-500 hover:underline" onClick={() => setMonth("")}>Effacer le mois</button>}
+          </div>
           <Button onClick={openCreate}><Plus className="mr-1.5 h-4 w-4" /> Accorder une avance</Button>
         </div>
         {q.loading ? (
           <div className="flex justify-center py-12"><Spinner /></div>
         ) : items.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-gray-400">Aucune avance sur salaire.</p>
+          <p className="px-4 py-10 text-center text-sm text-gray-400">
+            {month ? "Aucune avance sur salaire pour ce mois." : "Aucune avance sur salaire."}
+          </p>
         ) : (
           <Table>
             <THead>
-              <TR><TH>Salarié</TH><TH>Montant</TH><TH>Solde restant</TH><TH>Statut</TH><TH className="text-right">Actions</TH></TR>
+              <TR><TH>Salarié</TH><TH>Mois</TH><TH>Montant</TH><TH>Solde restant</TH><TH>Statut</TH><TH className="text-right">Actions</TH></TR>
             </THead>
             <TBody>
               {items.map((a) => (
                 <TR key={a.id}>
                   <TD className="font-medium text-gray-900">{a.teacherName ?? `#${a.teacherId}`}</TD>
+                  <TD>{monthLabel(a.grantedAt)}</TD>
                   <TD>{formatGNF(a.amount)}</TD>
                   <TD>{formatGNF(a.remainingBalance)}</TD>
                   <TD><Badge tone={STATUS_TONE[a.status]}>{SALARY_ADVANCE_STATUS_LABEL[a.status]}</Badge></TD>
@@ -147,6 +188,11 @@ export function SalaryAdvancePanel() {
               ))}
             </TBody>
           </Table>
+        )}
+        {!q.loading && filteredItems.length > 0 && (
+          <div className="border-t border-gray-100 px-4 py-3">
+            <Pagination page={effectivePage} totalPages={totalPages} totalElements={filteredItems.length} onPageChange={setPage} />
+          </div>
         )}
       </div>
 
