@@ -14,6 +14,7 @@ import {
   getAnnualReportCards,
   getAssessmentPlanPdfObjectUrl,
   getClassCentralizerPdfObjectUrl,
+  getClassResultSheetPdfObjectUrl,
   getReportCardLines,
   getReportCardPdfObjectUrl,
   getStudentReportCards,
@@ -342,6 +343,15 @@ function ClassDocumentsPanel() {
             () => getClassCentralizerPdfObjectUrl(classId, effectiveYearId), "Centralisateur de classe")}
         >
           Centralisateur (PDF)
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={!classId || !effectiveYearId}
+          loading={busy === "fiche-resultat"}
+          onClick={() => classId && effectiveYearId && download("fiche-resultat",
+            () => getClassResultSheetPdfObjectUrl(classId, effectiveYearId), "Fiche de résultat")}
+        >
+          Fiche de résultat (PDF)
         </Button>
         <Button
           variant="secondary"
