@@ -14,7 +14,12 @@ interface CachedQueryState<T> {
 }
 
 export interface UseCachedQueryResult<T> extends CachedQueryState<T> {
-  refetch: () => void;
+  /** Retourne une Promise résolue une fois le cache ET l'état React effectivement mis à jour —
+   * à `await`er avant toute action qui dépend des données fraîches (§retour utilisateur réel :
+   * après création d'une évaluation "Français", les nouvelles matières Dictée/Rédaction
+   * auto-provisionnées restaient invisibles de `componentLabels`/`findFrancaisSibling` le temps
+   * qu'un refetch fire-and-forget se termine, retombant sur la grille Orale/Écrite générique). */
+  refetch: () => Promise<void>;
 }
 
 /**
@@ -38,8 +43,19 @@ export function useCachedQuery<T>(
     error: null,
     fromCache: false,
   });
-  const [tick, setTick] = useState(0);
-  const refetch = useCallback(() => setTick((t) => t + 1), []);
+  // Re-fetch direct et awaitable, indépendant de l'effet principal ci-dessous — voir le commentaire
+  // sur `refetch` dans UseCachedQueryResult pour pourquoi cette awaitabilité est nécessaire.
+  const refetch = useCallback(async () => {
+    if (!cacheKey) return;
+    try {
+      const data = await fetcher();
+      await offlineDb.readCache.put({ key: cacheKey, payload: data, updatedAt: new Date().toISOString() });
+      setState({ data, loading: false, error: null, fromCache: false });
+    } catch (error: unknown) {
+      setState((s) => ({ ...s, loading: false, error: error instanceof Error ? error : new Error("Erreur inconnue") }));
+      throw error;
+    }
+  }, [cacheKey, fetcher]);
 
   useEffect(() => {
     let active = true;
@@ -78,7 +94,7 @@ export function useCachedQuery<T>(
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cacheKey, ...deps, tick]);
+  }, [cacheKey, ...deps]);
 
   return { ...state, refetch };
 }

@@ -447,12 +447,27 @@ function EvaluationsTab({ classId, yearId, canWrite, canEditExisting }: { classI
 
       <Modal open={creating} onClose={() => setCreating(false)} title="Nouvelle évaluation">
         <AssessmentForm classId={classId} yearId={yearId} onCancel={() => setCreating(false)}
-          onCreated={() => { setCreating(false); notifySuccess("Évaluation créée"); assessmentsQuery.refetch(); subjectsQuery.refetch(); }} />
+          onCreated={async () => {
+            // Attendre le rafraîchissement des matières AVANT de fermer/notifier (§retour
+            // utilisateur réel : "Français" auto-provisionne Dictée/Rédaction à la volée — un
+            // refetch fire-and-forget laissait une fenêtre où componentLabels/findFrancaisSibling
+            // ne connaissaient pas encore ces nouvelles matières, retombant sur la grille
+            // Orale/Écrite générique au lieu de la case unique attendue pour chacune.
+            await subjectsQuery.refetch();
+            await assessmentsQuery.refetch();
+            setCreating(false);
+            notifySuccess("Évaluation créée");
+          }} />
       </Modal>
       <Modal open={!!editing} onClose={() => setEditing(null)} title="Modifier l'évaluation">
         {editing && (
           <AssessmentForm classId={classId} yearId={yearId} initial={editing} onCancel={() => setEditing(null)}
-            onCreated={() => { setEditing(null); notifySuccess("Évaluation modifiée"); assessmentsQuery.refetch(); subjectsQuery.refetch(); }} />
+            onCreated={async () => {
+              await subjectsQuery.refetch();
+              await assessmentsQuery.refetch();
+              setEditing(null);
+              notifySuccess("Évaluation modifiée");
+            }} />
         )}
       </Modal>
       <Modal open={!!gradingFor} onClose={() => setGradingFor(null)} title={`Notes — ${gradingFor?.label ?? ""}`}>
