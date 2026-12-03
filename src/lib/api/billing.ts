@@ -2,6 +2,7 @@ import { api } from "@/lib/api/client";
 import type {
   ApplicableDiscount,
   ClassTransferRefund,
+  ClassTransferRefundRetryResult,
   EarlyPaymentDiscountRule,
   EarlyPaymentDiscountRuleInput,
   Exemption,
@@ -259,6 +260,14 @@ export function markClassTransferRefundRefunded(id: number): Promise<ClassTransf
  * régularisation dédié. */
 export function listPendingClassTransferRefunds(): Promise<PendingClassTransferRefund[]> {
   return api.get<PendingClassTransferRefund[]>("/billing/class-transfer-refunds/en-attente");
+}
+/** Retente le report en crédit (régularisation après correctif) — ne touche jamais un surplus réel,
+ * seulement les cas où une facture peut maintenant l'absorber. */
+export function retryClassTransferRefundCredit(id: number): Promise<ClassTransferRefundRetryResult> {
+  return api.post<ClassTransferRefundRetryResult>(`/billing/class-transfer-refunds/${id}/reessayer`);
+}
+export function retryAllClassTransferRefundCredits(): Promise<ClassTransferRefundRetryResult[]> {
+  return api.post<ClassTransferRefundRetryResult[]>("/billing/class-transfer-refunds/reessayer-tout");
 }
 
 // ── Crédit disponible de l'élève (§4 cahier des charges, trop-perçu) ────────────────────────

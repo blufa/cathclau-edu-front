@@ -224,6 +224,16 @@ export interface PendingClassTransferRefund {
   createdAt: string;
 }
 
+/** Résultat d'une tentative de réapplication en crédit (§retour fondateur : "remboursements"
+ * fantômes causés par un bug maintenant corrigé) — outcome est un message humain prêt à afficher. */
+export interface ClassTransferRefundRetryResult {
+  refundId: number;
+  studentId: number;
+  appliedAmount: string;
+  remainingAmount: string;
+  outcome: string;
+}
+
 /** Un lot de trop-perçu de l'élève (§4 cahier des charges) — posé automatiquement quand un
  * encaissement dépasse le solde dû d'une facture. remainingAmount décroît à chaque application
  * jusqu'à épuisement (amount reste le montant d'origine, immuable, pour l'historique). */
