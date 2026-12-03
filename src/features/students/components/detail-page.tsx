@@ -15,6 +15,7 @@ import {
   deleteEnrollment,
   transferEnrollmentClass,
   updatePlatformAccess,
+  validateEnrollment,
 } from "@/lib/api/enrollments";
 import { DeclareDepartureModal } from "@/features/enrollments/components/declare-departure-modal";
 import { DEPARTURE_REASON_LABEL } from "@/lib/types/student";
@@ -126,6 +127,27 @@ export default function StudentDetailPage() {
     () => new Map((yearsQuery.data ?? []).map((y) => [y.id, y.label])),
     [yearsQuery.data],
   );
+
+  // §retour fondateur : une inscription peut rester EN ATTENTE indéfiniment sans qu'aucun paiement
+  // ne se déclenche (ex. élève exonéré à 100%, ou tout simplement avant que le comptable n'ait
+  // encaissé l'inscription) — jusqu'ici, aucun bouton ne permettait de la valider manuellement,
+  // seuls "Modifier" et "Annuler" existaient pour une inscription PENDING.
+  function handleValidate(enrollmentId: number) {
+    confirmAction({
+      title: "Valider l'inscription",
+      message: "Valider cette inscription maintenant ? La capacité de la classe sera vérifiée.",
+      confirmLabel: "Valider",
+      onConfirm: async () => {
+        try {
+          await validateEnrollment(enrollmentId);
+          notifySuccess("Inscription validée");
+          refetch();
+        } catch (err) {
+          notifyError(err);
+        }
+      },
+    });
+  }
 
   function handleCancel(enrollmentId: number) {
     confirmAction({
@@ -428,6 +450,11 @@ export default function StudentDetailPage() {
                         {canEnroll && e.status === "PENDING" && (
                           <Button size="sm" variant="ghost" onClick={() => setEditing(e)}>
                             Modifier
+                          </Button>
+                        )}
+                        {canDecide && e.status === "PENDING" && (
+                          <Button size="sm" variant="ghost" className="text-emerald-700" onClick={() => handleValidate(e.id)}>
+                            Valider
                           </Button>
                         )}
                         {canDecide && e.status === "VALIDATED" && (
