@@ -2,6 +2,7 @@ import { api } from "@/lib/api/client";
 import type {
   ApplicableDiscount,
   ClassTransferRefund,
+  ClassTransferRefundRetryResult,
   EarlyPaymentDiscountRule,
   EarlyPaymentDiscountRuleInput,
   Exemption,
@@ -147,6 +148,13 @@ export function listInvoicesByStudent(studentId: number): Promise<Invoice[]> {
   return api.get<Invoice[]>(`/billing/invoices/student/${studentId}`);
 }
 
+/** Montant RÉELLEMENT encaissé (jamais une retenue "avantage personnel" sur salaire) sur les
+ * factures d'inscription/réinscription — à utiliser à la place d'un calcul client direct sur
+ * paidAmount/creditedAmount, qui ne distingue pas un règlement non-cash. */
+export function getEnrollmentReceipts(): Promise<{ amount: string }> {
+  return api.get<{ amount: string }>("/billing/invoices/enrollment-receipts");
+}
+
 /** Récupère (ou génère à la demande) l'URL du PDF de la facture. */
 export function getInvoicePdf(id: number): Promise<{ url?: string }> {
   return api.get<{ url?: string }>(`/billing/invoices/${id}/pdf`);
@@ -259,6 +267,14 @@ export function markClassTransferRefundRefunded(id: number): Promise<ClassTransf
  * régularisation dédié. */
 export function listPendingClassTransferRefunds(): Promise<PendingClassTransferRefund[]> {
   return api.get<PendingClassTransferRefund[]>("/billing/class-transfer-refunds/en-attente");
+}
+/** Retente le report en crédit (régularisation après correctif) — ne touche jamais un surplus réel,
+ * seulement les cas où une facture peut maintenant l'absorber. */
+export function retryClassTransferRefundCredit(id: number): Promise<ClassTransferRefundRetryResult> {
+  return api.post<ClassTransferRefundRetryResult>(`/billing/class-transfer-refunds/${id}/reessayer`);
+}
+export function retryAllClassTransferRefundCredits(): Promise<ClassTransferRefundRetryResult[]> {
+  return api.post<ClassTransferRefundRetryResult[]>("/billing/class-transfer-refunds/reessayer-tout");
 }
 
 // ── Crédit disponible de l'élève (§4 cahier des charges, trop-perçu) ────────────────────────
