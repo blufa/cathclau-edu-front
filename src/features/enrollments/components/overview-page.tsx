@@ -9,7 +9,7 @@ import { useQuery } from "@/hooks/use-query";
 import { useCachedQuery } from "@/lib/offline/use-cached-query";
 import { listAcademicYears, listClasses, listLevels } from "@/lib/api/academics";
 import { searchEnrollments } from "@/lib/api/enrollments";
-import { listFeesByTenant, listInvoicesByTenant } from "@/lib/api/billing";
+import { getEnrollmentReceipts } from "@/lib/api/billing";
 import { Select } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { StatCard } from "@/components/ui/stat-card";
@@ -35,8 +35,9 @@ export default function RentreeDashboardPage() {
     () => (effectiveYear ? searchEnrollments({ academicYearId: Number(effectiveYear), status: "VALIDATED" }) : Promise.resolve([])),
     [effectiveYear],
   );
-  const feesQuery = useQuery(() => (tenantId ? listFeesByTenant(tenantId) : Promise.resolve([])), [tenantId]);
-  const invoicesQuery = useQuery(() => (tenantId ? listInvoicesByTenant(tenantId) : Promise.resolve([])), [tenantId]);
+  // Montant RÉELLEMENT encaissé (jamais une retenue "avantage personnel" sur salaire, §retour
+  // fondateur) — calculé côté serveur, qui seul sait distinguer un règlement non-cash.
+  const receiptsQuery = useQuery(() => (tenantId ? getEnrollmentReceipts() : Promise.resolve(null)), [tenantId]);
 
   if (!allowed || !tenantId) {
     return <div className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Réservé à l&apos;administration de l&apos;établissement.</div>;
@@ -54,13 +55,7 @@ export default function RentreeDashboardPage() {
   const reEnrollments = enrollments.filter((e) => e.type === "RE_ENROLLMENT").length;
   const reRate = enrollments.length > 0 ? Math.round((reEnrollments / enrollments.length) * 100) : 0;
 
-  // Enrollment receipts: invoices linked to ENROLLMENT / RE_ENROLLMENT fees, summed over paid amounts.
-  const enrollmentFeeIds = new Set((feesQuery.data ?? []).filter((f) => f.type === "ENROLLMENT" || f.type === "RE_ENROLLMENT").map((f) => f.id));
-  // Crédit reporté (transfert de classe) exclu — déjà compté comme encaissé sur l'ancienne facture,
-  // jamais un nouvel encaissement (même correctif que le tableau de bord).
-  const receipts = (invoicesQuery.data ?? [])
-    .filter((inv) => inv.feeId != null && enrollmentFeeIds.has(inv.feeId))
-    .reduce((s, inv) => s + Number(inv.paidAmount ?? 0) - Number(inv.creditedAmount ?? 0), 0);
+  const receipts = Number(receiptsQuery.data?.amount ?? 0);
 
   const loading = classesQuery.loading || enrollmentsQuery.loading;
 

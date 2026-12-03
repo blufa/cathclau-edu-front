@@ -148,6 +148,13 @@ export function listInvoicesByStudent(studentId: number): Promise<Invoice[]> {
   return api.get<Invoice[]>(`/billing/invoices/student/${studentId}`);
 }
 
+/** Montant RÉELLEMENT encaissé (jamais une retenue "avantage personnel" sur salaire) sur les
+ * factures d'inscription/réinscription — à utiliser à la place d'un calcul client direct sur
+ * paidAmount/creditedAmount, qui ne distingue pas un règlement non-cash. */
+export function getEnrollmentReceipts(): Promise<{ amount: string }> {
+  return api.get<{ amount: string }>("/billing/invoices/enrollment-receipts");
+}
+
 /** Récupère (ou génère à la demande) l'URL du PDF de la facture. */
 export function getInvoicePdf(id: number): Promise<{ url?: string }> {
   return api.get<{ url?: string }>(`/billing/invoices/${id}/pdf`);
