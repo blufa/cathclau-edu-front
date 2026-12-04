@@ -286,6 +286,7 @@ export default function DashboardPage() {
           {/* État financier du mois — masse salariale (Maternelle/Primaire/Secondaire/Personnel) +
               avances sur salaire accordées ce mois (§retour fondateur), avec filtre par mois
               (§retour comptable) — le libellé et le cumul affichés suivent le mois choisi. */}
+          
           {financialSummary && (
           <Reveal y={12}>
             <div className="grid gap-4 lg:grid-cols-3">
