@@ -4,8 +4,10 @@ import { searchStudents } from "@/lib/api/students";
 import { listInvoicesByTenant } from "@/lib/api/billing";
 import {
   getAttendanceHistory,
+  getFinanceDashboard,
   getMonthlyFinancialSummary,
   type DailyAttendanceStats,
+  type FinanceDashboard,
   type MonthlyFinancialSummary,
 } from "@/lib/api/reporting";
 import { listCommunicationsByTenant } from "@/lib/api/communication";
@@ -26,6 +28,18 @@ export function useRecentInvoicesQuery(tenantId: number | null, enabled: boolean
     queryKey: qk.invoices.list({ tenantId }),
     queryFn: () => listInvoicesByTenant(tenantId as number),
     enabled: enabled && tenantId != null,
+  });
+}
+
+/** Facturé/encaissé/reste à recouvrer réels, cumul tenant (tableau de bord principal) — calculé
+ * côté serveur (SchoolBillingStatsProviderAdapter#billingStats), seul capable d'exclure les factures
+ * ANNULÉES et les règlements par retenue salariale (jamais de l'argent physiquement encaissé) : un
+ * calcul client direct sur la liste brute des factures (ancien code) comptait les deux par erreur. */
+export function useFinanceDashboardQuery(enabled: boolean) {
+  return useQuery<FinanceDashboard>({
+    queryKey: ["dashboard", "finance"],
+    queryFn: () => getFinanceDashboard(),
+    enabled,
   });
 }
 
