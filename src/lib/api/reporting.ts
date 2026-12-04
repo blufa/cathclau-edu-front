@@ -73,6 +73,19 @@ export function getFinanceDashboard(): Promise<FinanceDashboard> {
   return api.get<FinanceDashboard>("/dashboard/finance");
 }
 
+/** Argent RÉELLEMENT en caisse, cumulé depuis toujours : encaissé réel (déjà net des retenues
+ * avantage personnel) moins dépenses moins paie réellement sortie (salaires payés + avances). */
+export interface CashBalance {
+  collected: string;
+  expenses: string;
+  paidPayroll: string;
+  balance: string;
+}
+
+export function getCashBalance(): Promise<CashBalance> {
+  return api.get<CashBalance>("/dashboard/finance/cash-balance");
+}
+
 export interface UpcomingInstallment {
   installmentId: number;
   feeId: number;

@@ -4,8 +4,10 @@ import { searchStudents } from "@/lib/api/students";
 import { listInvoicesByTenant } from "@/lib/api/billing";
 import {
   getAttendanceHistory,
+  getCashBalance,
   getFinanceDashboard,
   getMonthlyFinancialSummary,
+  type CashBalance,
   type DailyAttendanceStats,
   type FinanceDashboard,
   type MonthlyFinancialSummary,
@@ -39,6 +41,17 @@ export function useFinanceDashboardQuery(enabled: boolean) {
   return useQuery<FinanceDashboard>({
     queryKey: ["dashboard", "finance"],
     queryFn: () => getFinanceDashboard(),
+    enabled,
+  });
+}
+
+/** Solde de caisse cumulé depuis toujours (§retour fondateur : "ajouter une carte solde de caisse
+ * cumulé" — jusqu'ici recalculé à la main avec une calculatrice, en comparant Encaissé/Dépenses/Paie
+ * à chaque fois). */
+export function useCashBalanceQuery(enabled: boolean) {
+  return useQuery<CashBalance>({
+    queryKey: ["dashboard", "cash-balance"],
+    queryFn: () => getCashBalance(),
     enabled,
   });
 }
