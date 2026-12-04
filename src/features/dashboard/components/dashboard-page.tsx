@@ -19,6 +19,7 @@ import { formatDate, formatGNF } from "@/lib/format";
 import { GettingStarted } from "./getting-started";
 import {
   useAttendanceHistoryQuery,
+  useFinanceDashboardQuery,
   useMonthlyFinancialSummaryQuery,
   useRecentInvoicesQuery,
   useStudentsCountQuery,
@@ -57,6 +58,7 @@ export default function DashboardPage() {
 
   const studentsQuery = useStudentsCountQuery(tenantScoped);
   const invoicesQuery = useRecentInvoicesQuery(tenantId, tenantScoped);
+  const financeDashboardQuery = useFinanceDashboardQuery(tenantScoped);
   const attendanceHistoryQuery = useAttendanceHistoryQuery(tenantScoped);
   const financialSummaryQuery = useMonthlyFinancialSummaryQuery(tenantScoped, periodYear, periodMonth);
   // Guide « Premiers pas » : contenu 100% configuration (classes, enseignants, logo, modèles...) et
@@ -69,18 +71,18 @@ export default function DashboardPage() {
 
   const invoices = invoicesQuery.data ?? [];
   const consumed = studentsQuery.data?.totalElements ?? 0;
-  const totalBilled = invoices.reduce((s, i) => s + num(i.totalAmount), 0);
-  // §retour comptable, écart constaté en production (~5-6M GNF) : paidAmount inclut le crédit reporté
-  // d'un transfert de classe (creditedAmount) — déjà compté une fois comme encaissé sur l'ANCIENNE
-  // facture, jamais un nouvel encaissement. Sans la soustraction, "Encaissé" comptait cet argent deux
-  // fois (même correctif que SchoolBillingStatsProviderAdapter#computeStats côté backend).
-  const totalPaid = invoices.reduce((s, i) => s + num(i.paidAmount) - num(i.creditedAmount), 0);
-  const due = invoices.reduce((s, i) => s + num(i.remainingBalance ?? num(i.totalAmount) - num(i.paidAmount)), 0);
-  const recovery = totalBilled > 0 ? Math.round((totalPaid / totalBilled) * 100) : 0;
-  // Les factures PARTIELLEMENT payées restent dues (donc comptées ici) — sans ça, ce compteur ne
-  // correspondait pas au "Reste à recouvrer" juste au-dessus, qui lui somme bien les deux statuts
-  // (retour comptable : écart observé avec "Impayés" du rapport, qui comptait déjà les deux).
-  const unpaidCount = invoices.filter((i) => i.status === "UNPAID" || i.status === "PARTIAL").length;
+  // §retour fondateur : "Frais facturés"/"Encaissé" calculés ici à partir de la liste BRUTE des
+  // factures (toutes années, tout statut confondu) gonflaient les deux montants — les factures
+  // ANNULÉES comptaient toujours dans "Frais facturés" (ex. doublons de transfert de classe voidés),
+  // et un règlement par retenue salariale (jamais de l'argent physiquement encaissé) comptait dans
+  // "Encaissé". Remplacé par l'agrégat serveur (SchoolBillingStatsProviderAdapter#billingStats), seul
+  // capable de distinguer les deux — même correctif que l'État financier du mois plus bas.
+  const finance = financeDashboardQuery.data;
+  const totalBilled = num(finance?.invoiced);
+  const totalPaid = num(finance?.collected);
+  const due = num(finance?.outstanding);
+  const recovery = finance ? Math.round(Number(finance.recoveryRate)) : 0;
+  const unpaidCount = finance?.unpaidInvoices ?? 0;
   const excludedCount = invoices.filter((i) => i.recoveryStage === "EXCLUDED").length;
   const breakdown = statusBreakdown(invoices);
   const attendanceHistory = attendanceHistoryQuery.data ?? [];
