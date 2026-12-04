@@ -84,6 +84,14 @@ export function applyInvoiceDiscount(id: number, amount: number, reason: string)
   return api.patch<Invoice>(`/billing/invoices/${id}/discount`, { amount, reason });
 }
 
+/** Enregistre un remboursement RÉELLEMENT remis en espèces au parent (ex. abonnement transport
+ * résilié) — retire ce montant de paidAmount, jamais touché par un transfert de classe/une
+ * annulation. Disparaît d'"Encaissé" partout où il compte, puisqu'il n'est plus physiquement en
+ * caisse. */
+export function reverseInvoicePayment(id: number, amount: number): Promise<Invoice> {
+  return api.patch<Invoice>(`/billing/invoices/${id}/reverse-payment`, { amount });
+}
+
 /** Avance le recouvrement d'une étape (relance 1 → relance 2 → exclusion). */
 export function advanceRecovery(id: number): Promise<Invoice> {
   return api.patch<Invoice>(`/billing/invoices/${id}/recovery/advance`);

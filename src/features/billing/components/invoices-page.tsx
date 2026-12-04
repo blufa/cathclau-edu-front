@@ -22,6 +22,7 @@ import {
   getInvoicePdf,
   getInvoicePdfObjectUrl,
   listInstallments,
+  reverseInvoicePayment,
 } from "@/lib/api/billing";
 import { WhatsAppInvoiceButton } from "@/components/billing/whatsapp-invoice-button";
 import { useFeesQuery, useInvoicesQuery } from "../hooks/use-invoices";
@@ -158,6 +159,7 @@ export default function InvoicesPage() {
   const [bulk, setBulk] = useState(false);
   const [paying, setPaying] = useState<Invoice | null>(null);
   const [discountFor, setDiscountFor] = useState<Invoice | null>(null);
+  const [refundFor, setRefundFor] = useState<Invoice | null>(null);
   const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null);
 
   async function showInvoicePdf(inv: Invoice) {
@@ -313,6 +315,12 @@ export default function InvoicesPage() {
                     {canCreatePayment && inv.status !== "PAID" && <Button size="sm" onClick={() => setPaying(inv)}>Payer</Button>}
                     {canUpdateInvoice && inv.status !== "PAID" && inv.recoveryStage !== "EXCLUDED" && <Button size="sm" variant="ghost" onClick={() => advance(inv)}>{inv.recoveryStage === "REMINDER_2" ? "Exclure" : "Relancer"}</Button>}
                     {canUpdateInvoice && inv.status !== "PAID" && <Button size="sm" variant="ghost" onClick={() => setDiscountFor(inv)}>Remise</Button>}
+                    {/* Argent RÉELLEMENT remis en espèces au parent (ex. abonnement transport résilié,
+                        §retour comptable) — distinct d'un crédit reporté ou d'une annulation : ne
+                        concerne que ce qui a déjà été réellement encaissé sur CETTE facture. */}
+                    {canUpdateInvoice && Number(inv.paidAmount) > 0 && (
+                      <Button size="sm" variant="ghost" className="text-amber-700" onClick={() => setRefundFor(inv)}>Rembourser</Button>
+                    )}
                     {canCreateInvoice && inv.status !== "PAID" && (
                       <ParentReminderButton
                         studentId={inv.studentId}
@@ -355,6 +363,10 @@ export default function InvoicesPage() {
         {discountFor && <DiscountForm invoice={discountFor} onDone={() => { setDiscountFor(null); notifySuccess("Remise appliquée"); q.refetch(); }} onCancel={() => setDiscountFor(null)} />}
       </Modal>
 
+      <Modal open={!!refundFor} onClose={() => setRefundFor(null)} title={`Rembourser — ${refundFor?.reference ?? ""}`}>
+        {refundFor && <RefundForm invoice={refundFor} onDone={() => { setRefundFor(null); notifySuccess("Remboursement enregistré"); q.refetch(); }} onCancel={() => setRefundFor(null)} />}
+      </Modal>
+
       <FilePreview url={preview?.url ?? null} title={preview?.title} open={preview != null} onClose={() => setPreview(null)} autoPrint />
     </div>
   );
@@ -384,6 +396,41 @@ function DiscountForm({ invoice, onDone, onCancel }: { invoice: Invoice; onDone:
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel}>Annuler</Button>
         <Button onClick={submit} loading={loading}>Appliquer</Button>
+      </div>
+    </div>
+  );
+}
+
+/** §retour fondateur : "il remboursait l'argent de deux élèves pour le transport, donc on doit
+ * pouvoir enlever ça sur les encaissés" — un remboursement RÉELLEMENT remis en espèces au parent
+ * (ex. abonnement transport résilié), distinct d'un crédit reporté (transfert de classe) ou d'une
+ * annulation : retire ce montant de ce qui a été réellement encaissé sur CETTE facture, sans
+ * toucher au montant total facturé ni au reste à payer d'une autre facture. */
+function RefundForm({ invoice, onDone, onCancel }: { invoice: Invoice; onDone: () => void; onCancel: () => void }) {
+  const alreadyPaid = Number(invoice.paidAmount ?? 0);
+  const [amount, setAmount] = useState<number | string>(alreadyPaid);
+  const [loading, setLoading] = useState(false);
+  async function submit() {
+    setLoading(true);
+    try { await reverseInvoicePayment(invoice.id, Number(amount) || 0); onDone(); }
+    catch (err) { notifyError(err); } finally { setLoading(false); }
+  }
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-gray-500">Déjà encaissé sur cette facture : <strong>{formatGNF(alreadyPaid)}</strong></p>
+      <Field>
+        <Label>Montant réellement remis en espèces au parent</Label>
+        <MoneyInput value={amount} onValueChange={setAmount} />
+      </Field>
+      <p className="text-xs text-gray-400">
+        Ce montant disparaît d&apos;&quot;Encaissé&quot; (tableau de bord, écrans de facturation),
+        puisqu&apos;il n&apos;est plus physiquement en caisse. Le montant total facturé et le statut
+        de la facture sont recalculés en conséquence — à n&apos;utiliser que pour un remboursement
+        réellement remis au parent, jamais pour corriger une erreur de saisie (utilisez &quot;Remise&quot;).
+      </p>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onCancel}>Annuler</Button>
+        <Button onClick={submit} loading={loading} className="bg-amber-600 hover:bg-amber-700">Rembourser</Button>
       </div>
     </div>
   );
