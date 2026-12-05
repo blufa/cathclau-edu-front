@@ -78,7 +78,11 @@ function FieldRow({ label, value, mono }: { label: string; value: string; mono?:
   return (
     <div className="flex items-baseline gap-1.5 text-[11.5px] leading-tight print:text-[9.5px]">
       <span className="w-16 shrink-0 text-slate-600 print:w-11">{label}</span>
-      <span className={mono ? "truncate font-mono font-medium text-slate-700" : "truncate font-medium text-slate-700"}>{value}</span>
+      {/* min-w-0 indispensable ici : sans lui, un enfant flex garde la largeur de son contenu (règle
+          CSS min-width:auto par défaut) et `truncate` n'a visuellement aucun effet — un nom de classe
+          ou une adresse longue débordait alors de la carte au lieu d'être abrégé avec « … » (retour
+          censeur). flex-1 force la largeur disponible restante (après le libellé de largeur fixe). */}
+      <span className={`min-w-0 flex-1 ${mono ? "truncate font-mono font-medium text-slate-700" : "truncate font-medium text-slate-700"}`}>{value}</span>
     </div>
   );
 }
