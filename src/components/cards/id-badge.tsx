@@ -6,6 +6,7 @@ import { Printer } from "lucide-react";
 import { useBranding } from "@/providers/branding-provider";
 import { Button } from "@/components/ui/button";
 import { printNode } from "@/lib/print-node";
+import { cloudinaryThumb } from "@/lib/cloudinary";
 import { IdBadgePortrait } from "./id-badge-portrait";
 import type { CardOrientation } from "@/lib/types/student-card";
 
@@ -168,7 +169,7 @@ function IdBadgeLandscape({
                   {photoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={photoUrl} alt="photo"
+                      src={cloudinaryThumb(photoUrl, 200) ?? undefined} alt="photo"
                       className="h-24 w-24 rounded-xl border-[3px] bg-white object-cover shadow-md print:h-14 print:w-14 print:border-2"
                       style={{ borderColor: accent }}
                     />
