@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Banknote, GraduationCap, HandCoins, Landmark, Receipt, Wallet, TrendingUp } from "lucide-react";
+import { AlertTriangle, Banknote, GraduationCap, HandCoins, Landmark, PiggyBank, Receipt, Wallet, TrendingUp } from "lucide-react";
 import { useAuth } from "@/providers/auth-provider";
 import { hasRole } from "@/lib/auth/permissions";
 import { useSubscription } from "@/providers/subscription-provider";
@@ -19,6 +19,7 @@ import { formatDate, formatGNF } from "@/lib/format";
 import { GettingStarted } from "./getting-started";
 import {
   useAttendanceHistoryQuery,
+  useCashBalanceQuery,
   useFinanceDashboardQuery,
   useMonthlyFinancialSummaryQuery,
   useRecentInvoicesQuery,
@@ -59,6 +60,7 @@ export default function DashboardPage() {
   const studentsQuery = useStudentsCountQuery(tenantScoped);
   const invoicesQuery = useRecentInvoicesQuery(tenantId, tenantScoped);
   const financeDashboardQuery = useFinanceDashboardQuery(tenantScoped);
+  const cashBalanceQuery = useCashBalanceQuery(tenantScoped);
   const attendanceHistoryQuery = useAttendanceHistoryQuery(tenantScoped);
   const financialSummaryQuery = useMonthlyFinancialSummaryQuery(tenantScoped, periodYear, periodMonth);
   // Guide « Premiers pas » : contenu 100% configuration (classes, enseignants, logo, modèles...) et
@@ -210,6 +212,41 @@ export default function DashboardPage() {
             </div>
           </Reveal>
           )}
+
+          {/* Solde de caisse cumulé depuis toujours (§retour fondateur : "ajouter une carte solde de
+              caisse cumulé" — jusqu'ici recalculé à la main avec une calculatrice, en comparant
+              Encaissé/Dépenses/Paie à chaque fois). Les trois composantes sont déjà nettes de tout
+              biais trouvé (retenues avantage personnel exclues de l'encaissé, factures annulées
+              jamais comptées). */}
+          {cashBalanceQuery.data && (() => {
+            const cb = cashBalanceQuery.data;
+            const balance = num(cb.balance);
+            return (
+              <Reveal y={12}>
+                <div className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 shadow-sm ${
+                  balance >= 0 ? "border-emerald-200 bg-emerald-50" : "border-rose-200 bg-rose-50"
+                }`}>
+                  <div className="flex items-center gap-3">
+                    <span className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-white shadow-sm ${
+                      balance >= 0 ? "text-emerald-600" : "text-rose-600"
+                    }`}>
+                      <PiggyBank className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900">Solde de caisse cumulé</p>
+                      <p className="text-xs text-gray-500">
+                        Encaissé ({formatGNF(num(cb.collected))}) − dépenses ({formatGNF(num(cb.expenses))}) − paie
+                        réellement sortie ({formatGNF(num(cb.paidPayroll))}) — depuis toujours
+                      </p>
+                    </div>
+                  </div>
+                  <p className={`text-2xl font-bold ${balance >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+                    {formatGNF(balance)}
+                  </p>
+                </div>
+              </Reveal>
+            );
+          })()}
 
           {/* Cartes à part (pas dans la grille 4 colonnes ci-dessus) : dérivées de DEUX sources
               (facturation + paie), mises en avant plutôt que noyées/orphelines dans une grille prévue

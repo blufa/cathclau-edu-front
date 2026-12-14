@@ -6,6 +6,7 @@ import { Printer } from "lucide-react";
 import { useBranding } from "@/providers/branding-provider";
 import { Button } from "@/components/ui/button";
 import { printNode } from "@/lib/print-node";
+import { cloudinaryThumb } from "@/lib/cloudinary";
 import type { IdBadgeProps } from "./id-badge";
 
 /** Taille imprimée en PORTRAIT (vertical) — largeur élargie par rapport au CR80 strict (53,98mm) à
@@ -131,7 +132,7 @@ export function IdBadgePortrait({
             {photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={photoUrl} alt="photo"
+                src={cloudinaryThumb(photoUrl, 200) ?? undefined} alt="photo"
                 className="h-[160px] w-[128px] rounded-2xl border-4 border-white bg-slate-100 object-cover shadow-lg print:h-[22mm] print:w-[17.5mm] print:rounded-[2.8mm] print:border-[0.6mm]"
               />
             ) : (
