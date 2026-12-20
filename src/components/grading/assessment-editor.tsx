@@ -13,6 +13,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "@/providers/auth-provider";
+import { useBranding } from "@/providers/branding-provider";
 import { hasRole } from "@/lib/auth/permissions";
 import { useCachedQuery } from "@/lib/offline/use-cached-query";
 import { submitGradesOfflineAware } from "@/lib/offline/submit-grades-offline-aware";
@@ -94,7 +95,11 @@ export function findFrancaisSibling(
 // cases au lieu d'une. Le serveur calcule et stocke `value` comme moyenne des deux cases (voir
 // GradeService), jamais recalculé côté client. `null` → une seule case, comportement actuel
 // (devoirs, compositions, examens, évaluations mensuelles, et les deux matières ci-dessus).
-function componentLabels(type: AssessmentType, subjectLabel: string | undefined): [string, string] | null {
+// `singleGradeEntry` (réglage par établissement, §collège public — Tenant#singleGradeEntry) :
+// désactive entièrement la case Orale/Écrite pour cette école, quel que soit le type d'évaluation —
+// le Français garde sa séparation Dictée et Questions/Rédaction (mécanisme séparé, pas concerné).
+function componentLabels(type: AssessmentType, subjectLabel: string | undefined, singleGradeEntry: boolean): [string, string] | null {
+  if (singleGradeEntry) return null;
   if (type !== "QUIZ") return null;
   if (isSingleValueOnlySubject(subjectLabel)) return null;
   return ["Orale", "Écrite"];
@@ -440,6 +445,7 @@ export function GradeGrid({ assessment, canWrite, canEditExisting, onDone }: { a
   const { user } = useAuth();
   const anonymous = hasRole(user, "TEACHER") && assessment.type === "EXAM";
   const tenantId = user?.tenantId ?? null;
+  const { branding } = useBranding();
 
   // Même clé de cache que AssessmentForm (`subjects:${tenantId}`) — partagée, pas un appel réseau
   // en plus. Sert uniquement à résoudre le libellé de la matière pour `componentLabels` ci-dessous.
@@ -450,7 +456,7 @@ export function GradeGrid({ assessment, canWrite, canEditExisting, onDone }: { a
   );
   // Deux cases (Orale/Écrite, ou Dictée-Question/Rédaction pour le Français) au lieu d'une seule —
   // voir componentLabels ci-dessus. `null` → comportement actuel inchangé (une seule case).
-  const labels = componentLabels(assessment.type, subjectLabel);
+  const labels = componentLabels(assessment.type, subjectLabel, branding?.singleGradeEntry ?? false);
 
   // Feuille de notes du module grading (élève + note existante en un seul appel) — pas
   // /academics/classes/{id}/students, qui ne liste que les inscriptions VALIDÉES et faisait

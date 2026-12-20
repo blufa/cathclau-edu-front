@@ -9,7 +9,7 @@ import { z } from "zod";
 import { useQuery } from "@/hooks/use-query";
 import {
   changeTenantStatus, deleteTenant, getTenantDetail, initiateSubscription, listPlans,
-  setTenantNotifyStaffOnPayment, updateTenant,
+  setTenantNotifyStaffOnPayment, setTenantSingleGradeEntry, updateTenant,
 } from "@/lib/api/platform";
 import { setImpersonatedTenantId } from "@/lib/auth/impersonation";
 import { RequireSuperAdmin } from "@/components/platform/require-super-admin";
@@ -106,6 +106,16 @@ function TenantDetail() {
     }
   }
 
+  async function toggleSingleGradeEntry(enabled: boolean) {
+    try {
+      await setTenantSingleGradeEntry(id, enabled);
+      notifySuccess(enabled ? "Saisie à une seule note activée" : "Saisie à une seule note désactivée");
+      refetch();
+    } catch (err) {
+      notifyError(err);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
@@ -140,6 +150,7 @@ function TenantDetail() {
               <Info label="Ville" value={t.city} />
               <Info label="Pays" value={t.country} />
               <Info label="Directeur" value={t.director} />
+              <Info label="Titre de signature" value={t.directorTitle || "Principal (défaut)"} />
               <Info label="Créée le" value={formatDate(t.createdAt)} />
               <Info label="Fin d'essai" value={formatDate(t.trialEndsAt)} />
               <Info label="Activée le" value={formatDate(t.activatedAt)} />
@@ -188,6 +199,21 @@ function TenantDetail() {
               checked={t.notifyStaffOnPayment}
               onChange={toggleNotifyStaffOnPayment}
               ariaLabel="Alerter le personnel à chaque paiement reçu"
+            />
+          </div>
+          <div className="mt-4 flex items-center justify-between gap-4 border-t border-gray-100 pt-4">
+            <div>
+              <p className="text-sm font-medium text-gray-900">Une seule note par interrogation</p>
+              <p className="text-xs text-gray-500">
+                Désactive la case Orale/Écrite sur les interrogations — pour les écoles (ex. collège
+                public) où une interrogation ne comporte qu&apos;une seule note écrite. Le Français
+                garde sa séparation Dictée et Questions/Rédaction. Désactivé par défaut.
+              </p>
+            </div>
+            <Switch
+              checked={t.singleGradeEntry}
+              onChange={toggleSingleGradeEntry}
+              ariaLabel="Une seule note par interrogation"
             />
           </div>
         </CardBody>
@@ -264,6 +290,7 @@ const schema = z.object({
   city: z.string(),
   country: z.string(),
   director: z.string(),
+  directorTitle: z.string(),
   logo: z.string(),
   brandColor: z.string(),
   website: z.string(),
@@ -277,6 +304,7 @@ function EditTenantForm({ tenant, onCancel, onSaved }: { tenant: Tenant; onCance
     defaultValues: {
       schoolName: tenant.schoolName, email: tenant.email ?? "", phone: tenant.phone ?? "", phone2: tenant.phone2 ?? "",
       city: tenant.city ?? "", country: tenant.country ?? "", director: tenant.director ?? "",
+      directorTitle: tenant.directorTitle ?? "",
       logo: "", brandColor: "", website: "",
     },
   });
@@ -320,6 +348,13 @@ function EditTenantForm({ tenant, onCancel, onSaved }: { tenant: Tenant; onCance
       <Field>
         <Label>Directeur</Label>
         <Input value={v.director} onChange={(e) => setValue("director", e.target.value)} />
+      </Field>
+      <Field>
+        <Label>Titre de signature (bulletins)</Label>
+        <Input placeholder="Principal" value={v.directorTitle} onChange={(e) => setValue("directorTitle", e.target.value)} />
+        <p className="mt-1 text-xs text-gray-400">
+          Vide = &quot;Principal&quot;. On ne peut pas être Censeur et Principal à la fois.
+        </p>
       </Field>
       <Field>
         <Label>Logo (URL)</Label>
