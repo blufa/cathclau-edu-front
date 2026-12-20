@@ -150,6 +150,7 @@ function TenantDetail() {
               <Info label="Ville" value={t.city} />
               <Info label="Pays" value={t.country} />
               <Info label="Directeur" value={t.director} />
+              <Info label="Titre de signature" value={t.directorTitle || "Principal (défaut)"} />
               <Info label="Créée le" value={formatDate(t.createdAt)} />
               <Info label="Fin d'essai" value={formatDate(t.trialEndsAt)} />
               <Info label="Activée le" value={formatDate(t.activatedAt)} />
@@ -289,6 +290,7 @@ const schema = z.object({
   city: z.string(),
   country: z.string(),
   director: z.string(),
+  directorTitle: z.string(),
   logo: z.string(),
   brandColor: z.string(),
   website: z.string(),
@@ -302,6 +304,7 @@ function EditTenantForm({ tenant, onCancel, onSaved }: { tenant: Tenant; onCance
     defaultValues: {
       schoolName: tenant.schoolName, email: tenant.email ?? "", phone: tenant.phone ?? "", phone2: tenant.phone2 ?? "",
       city: tenant.city ?? "", country: tenant.country ?? "", director: tenant.director ?? "",
+      directorTitle: tenant.directorTitle ?? "",
       logo: "", brandColor: "", website: "",
     },
   });
@@ -345,6 +348,13 @@ function EditTenantForm({ tenant, onCancel, onSaved }: { tenant: Tenant; onCance
       <Field>
         <Label>Directeur</Label>
         <Input value={v.director} onChange={(e) => setValue("director", e.target.value)} />
+      </Field>
+      <Field>
+        <Label>Titre de signature (bulletins)</Label>
+        <Input placeholder="Principal" value={v.directorTitle} onChange={(e) => setValue("directorTitle", e.target.value)} />
+        <p className="mt-1 text-xs text-gray-400">
+          Vide = &quot;Principal&quot;. On ne peut pas être Censeur et Principal à la fois.
+        </p>
       </Field>
       <Field>
         <Label>Logo (URL)</Label>

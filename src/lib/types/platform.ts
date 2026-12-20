@@ -63,6 +63,9 @@ export interface Tenant {
   city: string | null;
   country: string | null;
   director: string | null;
+  /** Titre de signature des documents pédagogiques ; null/vide = "Principal". On ne peut pas être
+   * Censeur et Principal à la fois — un seul titre configurable. */
+  directorTitle: string | null;
   establishmentTypes: EstablishmentType[] | null;
   status: TenantStatus;
   trialEndsAt: string | null;
@@ -200,6 +203,7 @@ export interface UpdateTenantInput {
   email?: string | null;
   website?: string | null;
   director?: string | null;
+  directorTitle?: string | null;
 }
 
 export interface PlanInput {
