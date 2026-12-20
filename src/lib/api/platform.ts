@@ -55,6 +55,10 @@ export interface SchoolProfile {
   country: string | null;
   website: string | null;
   director: string | null;
+  /** Titre de signature des documents pédagogiques (bulletins, fiches de résultat...) — null/vide =
+   * "Principal". On ne peut pas être Censeur et Principal à la fois (§retour censeur) : un seul
+   * titre configurable. */
+  directorTitle: string | null;
   /** Numéro dédié à la réception des alertes automatiques (écart de caisse, exonération suspecte,
    * retard/absence enseignant…) — null = ces alertes continuent d'être envoyées à tous les comptes
    * administrateur de l'école. */
@@ -96,7 +100,7 @@ export interface SchoolProfile {
 export type SchoolProfileInput = Pick<
   SchoolProfile,
   "schoolName" | "logo" | "brandColor" | "address" | "city" | "country" | "phone" | "phone2" | "email"
-  | "website" | "director" | "founderPhone" | "accreditationNumber" | "openingAuthorization" | "motto" | "slogan"
+  | "website" | "director" | "directorTitle" | "founderPhone" | "accreditationNumber" | "openingAuthorization" | "motto" | "slogan"
   | "ire" | "dpeLabel" | "sousPrefectureLabel"
   | "payoutMerchantNumber" | "payoutOperator" | "payoutAccountName"
   | "matriculeFormat" | "matriculeDigits"
@@ -256,6 +260,10 @@ export function deleteTenant(id: number): Promise<void> {
  * réservé au SUPER_ADMIN, jamais réglable par l'école elle-même. Désactivé par défaut. */
 export function setTenantNotifyStaffOnPayment(id: number, enabled: boolean): Promise<void> {
   return api.patch<void>(`/platform/tenants/${id}/notify-staff-on-payment`, undefined, { query: { enabled } });
+}
+
+export function setTenantSingleGradeEntry(id: number, enabled: boolean): Promise<void> {
+  return api.patch<void>(`/platform/tenants/${id}/single-grade-entry`, undefined, { query: { enabled } });
 }
 
 /** Tous les utilisateurs, toutes écoles confondues (ou d'une seule école si `tenantId` est fourni). */

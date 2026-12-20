@@ -134,6 +134,7 @@ function SchoolInfoForm({ canEdit }: { canEdit: boolean }) {
         email: profile.email,
         website: profile.website,
         director: profile.director,
+        directorTitle: profile.directorTitle,
         founderPhone: profile.founderPhone,
         accreditationNumber: profile.accreditationNumber,
         openingAuthorization: profile.openingAuthorization,
@@ -187,7 +188,18 @@ function SchoolInfoForm({ canEdit }: { canEdit: boolean }) {
       </div>
       <Field><Label>Email</Label><Input value={profile.email ?? ""} disabled={ro} onChange={(e) => set("email", e.target.value)} /></Field>
       <Field><Label>Site web</Label><Input value={profile.website ?? ""} disabled={ro} onChange={(e) => set("website", e.target.value)} /></Field>
-      <Field><Label>Directeur</Label><Input value={profile.director ?? ""} disabled={ro} onChange={(e) => set("director", e.target.value)} /></Field>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Field><Label>Directeur</Label><Input value={profile.director ?? ""} disabled={ro} onChange={(e) => set("director", e.target.value)} /></Field>
+        <Field>
+          <Label>Titre de signature (bulletins)</Label>
+          <Input placeholder="Principal" value={profile.directorTitle ?? ""} disabled={ro}
+            onChange={(e) => set("directorTitle", e.target.value)} />
+          <p className="mt-1 text-xs text-gray-400">
+            Vide = &quot;Principal&quot;. On ne peut pas être Censeur et Principal à la fois —
+            indiquez le titre exact de la personne qui signe les bulletins.
+          </p>
+        </Field>
+      </div>
       <Field>
         <Label>Numéro du fondateur (alertes)</Label>
         <PhoneInput value={profile.founderPhone ?? ""} disabled={ro}

@@ -63,6 +63,9 @@ export interface Tenant {
   city: string | null;
   country: string | null;
   director: string | null;
+  /** Titre de signature des documents pédagogiques ; null/vide = "Principal". On ne peut pas être
+   * Censeur et Principal à la fois — un seul titre configurable. */
+  directorTitle: string | null;
   establishmentTypes: EstablishmentType[] | null;
   status: TenantStatus;
   trialEndsAt: string | null;
@@ -74,6 +77,10 @@ export interface Tenant {
    * (toujours notifié). Réglable uniquement via setTenantNotifyStaffOnPayment — jamais via updateTenant,
    * ni par l'école elle-même. Désactivé par défaut. */
   notifyStaffOnPayment: boolean;
+  /** Une seule note par interrogation (pas de case Orale/Écrite) — pour les écoles (ex. collège
+   * public) où une interrogation ne comporte qu'une seule note écrite. Réglable uniquement via
+   * setTenantSingleGradeEntry. Désactivé par défaut. */
+  singleGradeEntry: boolean;
 }
 
 export interface TenantDetail {
@@ -196,6 +203,7 @@ export interface UpdateTenantInput {
   email?: string | null;
   website?: string | null;
   director?: string | null;
+  directorTitle?: string | null;
 }
 
 export interface PlanInput {
