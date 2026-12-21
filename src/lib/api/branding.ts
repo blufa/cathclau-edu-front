@@ -26,6 +26,9 @@ export interface TenantBranding {
   /** Une seule note par interrogation (pas de case Orale/Écrite) — réglable uniquement par le
    * SUPER_ADMIN (école collège public, etc.). Voir componentLabels dans assessment-editor.tsx. */
   singleGradeEntry: boolean;
+  /** École publique, sans scolarité payante — réglable uniquement par le SUPER_ADMIN. Simplifie le
+   * tableau de bord et l'écran d'inscription (plus d'exonération/paiement mensuel). */
+  publicSchool: boolean;
 }
 
 export function getTenantBranding(): Promise<TenantBranding> {

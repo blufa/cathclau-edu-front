@@ -81,6 +81,9 @@ export interface Tenant {
    * public) où une interrogation ne comporte qu'une seule note écrite. Réglable uniquement via
    * setTenantSingleGradeEntry. Désactivé par défaut. */
   singleGradeEntry: boolean;
+  /** École publique, sans scolarité payante — réglable uniquement via setTenantPublicSchool.
+   * Désactivé par défaut. */
+  publicSchool: boolean;
 }
 
 export interface TenantDetail {

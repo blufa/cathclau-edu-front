@@ -9,7 +9,7 @@ import { z } from "zod";
 import { useQuery } from "@/hooks/use-query";
 import {
   changeTenantStatus, deleteTenant, getTenantDetail, initiateSubscription, listPlans,
-  setTenantNotifyStaffOnPayment, setTenantSingleGradeEntry, updateTenant,
+  setTenantNotifyStaffOnPayment, setTenantPublicSchool, setTenantSingleGradeEntry, updateTenant,
 } from "@/lib/api/platform";
 import { setImpersonatedTenantId } from "@/lib/auth/impersonation";
 import { RequireSuperAdmin } from "@/components/platform/require-super-admin";
@@ -116,6 +116,16 @@ function TenantDetail() {
     }
   }
 
+  async function togglePublicSchool(enabled: boolean) {
+    try {
+      await setTenantPublicSchool(id, enabled);
+      notifySuccess(enabled ? "Mode École publique activé" : "Mode École publique désactivé");
+      refetch();
+    } catch (err) {
+      notifyError(err);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
@@ -214,6 +224,22 @@ function TenantDetail() {
               checked={t.singleGradeEntry}
               onChange={toggleSingleGradeEntry}
               ariaLabel="Une seule note par interrogation"
+            />
+          </div>
+          <div className="mt-4 flex items-center justify-between gap-4 border-t border-gray-100 pt-4">
+            <div>
+              <p className="text-sm font-medium text-gray-900">École publique (pas de scolarité)</p>
+              <p className="text-xs text-gray-500">
+                Simplifie le tableau de bord (plus de cartes "Encaissé"/"Solde de caisse"/"État
+                financier", une carte "Recettes d&apos;inscription" à la place) et l&apos;écran
+                d&apos;inscription (plus d&apos;exonération ni de paiement mensuel) — pour les
+                écoles sans scolarité payante. Désactivé par défaut.
+              </p>
+            </div>
+            <Switch
+              checked={t.publicSchool}
+              onChange={togglePublicSchool}
+              ariaLabel="École publique"
             />
           </div>
         </CardBody>

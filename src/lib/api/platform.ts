@@ -266,6 +266,10 @@ export function setTenantSingleGradeEntry(id: number, enabled: boolean): Promise
   return api.patch<void>(`/platform/tenants/${id}/single-grade-entry`, undefined, { query: { enabled } });
 }
 
+export function setTenantPublicSchool(id: number, enabled: boolean): Promise<void> {
+  return api.patch<void>(`/platform/tenants/${id}/public-school`, undefined, { query: { enabled } });
+}
+
 /** Tous les utilisateurs, toutes écoles confondues (ou d'une seule école si `tenantId` est fourni). */
 export function listPlatformUsers(tenantId?: number): Promise<PlatformUser[]> {
   return api.get<PlatformUser[]>("/platform/users", { query: { tenantId } });
