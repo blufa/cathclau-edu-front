@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, ClipboardList, Eye, Loader2, Percent, Plus
 import { useQuery } from "@/hooks/use-query";
 import { useCachedQuery } from "@/lib/offline/use-cached-query";
 import { useAuth } from "@/providers/auth-provider";
+import { useBranding } from "@/providers/branding-provider";
 import { listAcademicYears, listClasses } from "@/lib/api/academics";
 import type { Classe } from "@/lib/types/academics";
 import { GRADE_LABEL_BY_CODE, gradeProgressionRank } from "@/lib/academics-grades";
@@ -982,6 +983,11 @@ function EnrollmentReviewModal({
   onClose: () => void;
   onConfirm: () => void;
 }) {
+  // École publique (sans scolarité payante) : pas d'exonération ni de paiement mensuel à vérifier,
+  // ces deux notions n'existent pas pour ce type d'école (élève ne paie que l'inscription).
+  const { branding } = useBranding();
+  const isPublicSchool = branding?.publicSchool ?? false;
+
   const exemptionLabel = (ruleId: string) => {
     const rule = exemptionRules.find((r) => String(r.id) === ruleId);
     return rule ? rule.label : null;
@@ -995,14 +1001,14 @@ function EnrollmentReviewModal({
   // famille (demande utilisateur : "même si c'est un enfant inscrit, il faut demander si cet enfant
   // ne doit pas avoir d'exonération" — certaines exonérations sont à 100%, ex. bourse/orphelin, et
   // concernent un seul enfant isolé aussi bien qu'une fratrie nombreuse).
-  const noExemptionFor = children_.filter((c) => !c.exemptionRuleId);
+  const noExemptionFor = isPublicSchool ? [] : children_.filter((c) => !c.exemptionRuleId);
 
   // Parent détecté personnel mais enfant(s) sans exonération "avantage personnel" précisément —
   // même détection que le bandeau déjà affiché plus haut sur le formulaire (staffLinkQuery/
   // isStaffParent), reprise ici enfant par enfant pour nommer ceux concernés.
-  const staffBenefitMissingFor = isStaffParent
-    ? children_.filter((c) => !isStaffBenefit(c.exemptionRuleId))
-    : [];
+  const staffBenefitMissingFor = isPublicSchool || !isStaffParent
+    ? []
+    : children_.filter((c) => !isStaffBenefit(c.exemptionRuleId));
   const flaggedKeys = new Set([
     ...noExemptionFor.map((c) => c.key),
     ...staffBenefitMissingFor.map((c) => c.key),
@@ -1022,7 +1028,7 @@ function EnrollmentReviewModal({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (open) { setAcknowledged(false); setPaymentConfirmed(false); }
   }, [open]);
-  const confirmDisabled = running || !acknowledged || !paymentConfirmed;
+  const confirmDisabled = isPublicSchool ? running : running || !acknowledged || !paymentConfirmed;
 
   return (
     <Modal open={open} onClose={onClose} title="Vérifier avant d'inscrire" className="max-w-2xl">
@@ -1069,8 +1075,8 @@ function EnrollmentReviewModal({
                 <th className="px-3 py-2">Enfant</th>
                 <th className="px-3 py-2">Classe</th>
                 <th className="px-3 py-2">Type</th>
-                <th className="px-3 py-2">Exonération</th>
-                <th className="px-3 py-2">Paiement</th>
+                {!isPublicSchool && <th className="px-3 py-2">Exonération</th>}
+                {!isPublicSchool && <th className="px-3 py-2">Paiement</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -1091,15 +1097,19 @@ function EnrollmentReviewModal({
                         {c.enrollmentType === "NEW" ? "Inscription" : "Réinscription"}
                       </span>
                     </td>
+                    {!isPublicSchool && (
                     <td className="px-3 py-2 text-gray-600">
                       <span className="inline-flex items-center gap-1.5">
                         {flagged && <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />}
                         <span className={flagged ? "font-medium text-amber-700" : undefined}>{label ?? "Aucune"}</span>
                       </span>
                     </td>
+                    )}
+                    {!isPublicSchool && (
                     <td className="px-3 py-2 text-gray-600">
                       {c.monthlyPaymentOptIn ? "Mensuel (9 factures)" : "Standard"}
                     </td>
+                    )}
                   </tr>
                 );
               })}
@@ -1107,6 +1117,7 @@ function EnrollmentReviewModal({
           </table>
         </div>
 
+        {!isPublicSchool && (
         <div className="space-y-2">
           {/* Toujours affichée (plus seulement quand un oubli est détecté) : le libellé reflète l'état
               courant — redevient positif dès qu'un retour en arrière corrige l'oubli (demande
@@ -1127,6 +1138,7 @@ function EnrollmentReviewModal({
             label="Je confirme avoir vérifié avec le parent le mode de paiement de chaque enfant."
           />
         </div>
+        )}
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>Retour</Button>
@@ -1155,6 +1167,10 @@ function ChildCard({
 }) {
   const locked = running || child.status === "done" || child.status === "queued";
   const selectedExemptionRule = exemptionRules.find((r) => String(r.id) === child.exemptionRuleId);
+  // École publique (sans scolarité payante, §retour fondateur) : exonération et paiement mensuel
+  // n'ont pas de sens — un élève de ce type d'école ne paie que l'inscription/réinscription.
+  const { branding } = useBranding();
+  const isPublicSchool = branding?.publicSchool ?? false;
 
   // Prénom / nom : suggestions depuis les valeurs déjà saisies sur la plateforme (saisie libre
   // toujours possible) — un champ par enfant, débouncé indépendamment. Cherchent aussi bien côté
@@ -1251,6 +1267,7 @@ function ChildCard({
           options={[["NEW", "Inscription (nouvel élève)"], ["RE_ENROLLMENT", "Réinscription (déjà scolarisé ici)"]] as const}
         />
       </div>
+      {!isPublicSchool && (
       <div className="mt-3 rounded-xl border border-amber-100 bg-amber-50/40 p-3">
         {/* Exonération en cases à cocher (comme Sexe/Type) plutôt qu'un menu déroulant (§retour
             comptable — "il ne voit pas charger les exonérations" : un menu qui reste vide/fermé
@@ -1280,10 +1297,12 @@ function ChildCard({
           ]}
         />
       </div>
+      )}
 
       {/* Transport retiré d'ici (§retour comptable) — l'abonnement au bus se fait désormais après
-          coup, dans le popup d'encaissement (StudentInvoicesPanel), pour éviter le doublon. */}
-      {!locked && (() => {
+          coup, dans le popup d'encaissement (StudentInvoicesPanel), pour éviter le doublon.
+          École publique : pas de paiement mensuel non plus (pas de scolarité à étaler). */}
+      {!isPublicSchool && !locked && (() => {
         // §retour comptable : cette case n'était visible que pour le personnel/enseignant avec une
         // exonération "avantage personnel" — alors que n'importe quel parent peut demander à payer
         // mois par mois (monthlyPaymentOptIn est un champ général de l'inscription, pas réservé au

@@ -17,8 +17,8 @@ export interface UseCachedQueryResult<T> extends CachedQueryState<T> {
   /** Retourne une Promise résolue une fois le cache ET l'état React effectivement mis à jour —
    * à `await`er avant toute action qui dépend des données fraîches (§retour utilisateur réel :
    * après création d'une évaluation "Français", les nouvelles matières Dictée/Rédaction
-   * auto-provisionnées restaient invisibles de `componentLabels`/`findFrancaisSibling` le temps
-   * qu'un refetch fire-and-forget se termine, retombant sur la grille Orale/Écrite générique). */
+   * auto-provisionnées restaient invisibles de `componentLabels` le temps qu'un refetch
+   * fire-and-forget se termine, retombant sur la grille Orale/Écrite générique). */
   refetch: () => Promise<void>;
 }
 
