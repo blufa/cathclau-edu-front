@@ -7,6 +7,10 @@ export interface RoleGate {
   roles?: RoleCode[];
   permissions?: string[];
   excludeRoles?: RoleCode[];
+  /** Caché pour une école publique (Tenant#publicSchool, §retour fondateur : "la partie finance ne
+   * les intéresse pas, le guichet d'accueil non plus, tout ce qui touche à l'argent") — menus,
+   * onglets et sections de facturation/encaissement/paie/relance de paiement. */
+  hideForPublicSchool?: boolean;
 }
 
 /** Strips a Spring "ROLE_" prefix so role checks work regardless of how the backend serializes them. */
@@ -60,8 +64,9 @@ export function isExemptFromCashierGate(user: AuthUser | null): boolean {
  * le mécanisme d'octroi direct d'une permission à un rôle qui ne l'a pas par défaut (ex. secrétaire
  * ponctuellement autorisée à encaisser) : il reste pris en compte puisque la permission effective du
  * token l'inclut déjà. */
-export function isNavItemAllowed(user: AuthUser | null, gate: RoleGate): boolean {
+export function isNavItemAllowed(user: AuthUser | null, gate: RoleGate, isPublicSchool = false): boolean {
   if (isSuperAdmin(user)) return true;
+  if (gate.hideForPublicSchool && isPublicSchool) return false;
   if (gate.excludeRoles && hasRole(user, ...gate.excludeRoles)) return false;
   if (!gate.roles && !gate.permissions) return true;
   if (gate.permissions) return hasAnyPermission(user, gate.permissions);
