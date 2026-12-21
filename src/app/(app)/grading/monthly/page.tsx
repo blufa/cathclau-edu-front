@@ -21,9 +21,6 @@ import type { Assessment } from "@/lib/types/grading";
 import {
   AssessmentForm,
   GradeGrid,
-  FrancaisGradeGrid,
-  findFrancaisSibling,
-  normalizeSubjectLabel,
 } from "@/components/grading/assessment-editor";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -145,16 +142,6 @@ export default function MonthlyEvaluationsPage() {
   const [gradingFor, setGradingFor] = useState<Assessment | null>(null);
   // "Détail" (§retour utilisateur) : voir la liste élèves+notes sans passer par la saisie.
   const [detailFor, setDetailFor] = useState<Assessment | null>(null);
-  // Français (Dictée et Questions / Rédaction) : deux évaluations réelles distinctes fusionnées dans
-  // une seule grille de saisie (§retour utilisateur), jamais de moyenne combinée.
-  const [gradingPair, setGradingPair] = useState<{ dictee: Assessment; redaction: Assessment } | null>(null);
-  const [detailPair, setDetailPair] = useState<{ dictee: Assessment; redaction: Assessment } | null>(null);
-  function francaisPairFor(a: Assessment): { dictee: Assessment; redaction: Assessment } | null {
-    const sibling = findFrancaisSibling(a, assessmentsQuery.data ?? [], subjectLabel);
-    if (!sibling) return null;
-    const isDictee = normalizeSubjectLabel(subjectLabel.get(a.subjectId)).includes("dictee");
-    return isDictee ? { dictee: a, redaction: sibling } : { dictee: sibling, redaction: a };
-  }
   const [gradeSheetUrl, setGradeSheetUrl] = useState<string | null>(null);
   const [gradeSheetLoadingId, setGradeSheetLoadingId] = useState<number | null>(null);
 
@@ -269,15 +256,9 @@ export default function MonthlyEvaluationsPage() {
                     <TD className="text-right">
                       <div className="flex justify-end gap-1">
                         {canWriteAssessment(a) && (
-                          <Button size="sm" onClick={() => {
-                            const pair = francaisPairFor(a);
-                            if (pair) setGradingPair(pair); else setGradingFor(a);
-                          }}>Saisir les notes</Button>
+                          <Button size="sm" onClick={() => setGradingFor(a)}>Saisir les notes</Button>
                         )}
-                        <Button size="sm" variant="ghost" onClick={() => {
-                          const pair = francaisPairFor(a);
-                          if (pair) setDetailPair(pair); else setDetailFor(a);
-                        }}>Détail</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setDetailFor(a)}>Détail</Button>
                         <Button size="sm" variant="ghost" loading={gradeSheetLoadingId === a.id} onClick={() => openGradeSheet(a)}>PDF</Button>
                         {canWriteAssessment(a) && <Button size="sm" variant="ghost" onClick={() => setEditing(a)}>Modifier</Button>}
                         {isAdminOrDirector && <Button size="sm" variant="ghost" className="text-error-600" onClick={() => handleDelete(a)}>Suppr.</Button>}
@@ -301,7 +282,7 @@ export default function MonthlyEvaluationsPage() {
               onCreated={async () => {
                 // Même raison que /grading (voir son onCreated) : attendre le rafraîchissement
                 // des matières avant de fermer/notifier, pour que Dictée/Rédaction
-                // auto-provisionnées soient déjà connues de componentLabels/findFrancaisSibling.
+                // auto-provisionnées soient déjà connues de componentLabels.
                 await subjectsQuery.refetch();
                 await assessmentsQuery.refetch();
                 setCreating(false);
@@ -321,15 +302,6 @@ export default function MonthlyEvaluationsPage() {
           </Modal>
           <Modal open={!!gradingFor} onClose={() => setGradingFor(null)} title={`Notes — ${gradingFor?.label ?? ""}`}>
             {gradingFor && <GradeGrid assessment={gradingFor} canWrite={canWriteAssessment(gradingFor)} canEditExisting={canEditExisting} onDone={() => setGradingFor(null)} />}
-          </Modal>
-          <Modal open={!!gradingPair} onClose={() => setGradingPair(null)} title="Notes — Français (Dictée et Questions / Rédaction)">
-            {gradingPair && <FrancaisGradeGrid dictee={gradingPair.dictee} redaction={gradingPair.redaction}
-              canWrite={canWriteAssessment(gradingPair.dictee) || canWriteAssessment(gradingPair.redaction)}
-              canEditExisting={canEditExisting} onDone={() => setGradingPair(null)} />}
-          </Modal>
-          <Modal open={!!detailPair} onClose={() => setDetailPair(null)} title="Détail — Français (Dictée et Questions / Rédaction)">
-            {detailPair && <FrancaisGradeGrid dictee={detailPair.dictee} redaction={detailPair.redaction}
-              canWrite={false} canEditExisting={false} onDone={() => setDetailPair(null)} />}
           </Modal>
           <Modal open={!!detailFor} onClose={() => setDetailFor(null)} title={`Détail — ${detailFor?.label ?? ""}`}>
             {detailFor && <GradeGrid assessment={detailFor} canWrite={false} canEditExisting={false} onDone={() => setDetailFor(null)} />}

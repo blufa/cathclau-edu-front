@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { qk } from "@/lib/query";
 import { searchStudents } from "@/lib/api/students";
-import { listInvoicesByTenant } from "@/lib/api/billing";
+import { getEnrollmentReceipts, listInvoicesByTenant } from "@/lib/api/billing";
 import {
   getAttendanceHistory,
   getCashBalance,
@@ -52,6 +52,18 @@ export function useCashBalanceQuery(enabled: boolean) {
   return useQuery<CashBalance>({
     queryKey: ["dashboard", "cash-balance"],
     queryFn: () => getCashBalance(),
+    enabled,
+  });
+}
+
+/** Montant réellement encaissé (jamais une retenue avantage personnel) sur les factures
+ * d'inscription/réinscription (§école publique : seule recette pertinente à afficher sur le tableau
+ * de bord d'une école sans scolarité payante) — même source que la carte "Recettes d'inscription" de
+ * l'écran Inscriptions & rentrée (overview-page.tsx). */
+export function useEnrollmentReceiptsQuery(enabled: boolean) {
+  return useQuery<{ amount: string }>({
+    queryKey: ["dashboard", "enrollment-receipts"],
+    queryFn: () => getEnrollmentReceipts(),
     enabled,
   });
 }

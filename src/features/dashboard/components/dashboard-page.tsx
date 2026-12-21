@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Banknote, GraduationCap, HandCoins, Landmark, PiggyBank, Receipt, Wallet, TrendingUp } from "lucide-react";
 import { useAuth } from "@/providers/auth-provider";
+import { useBranding } from "@/providers/branding-provider";
 import { hasRole } from "@/lib/auth/permissions";
 import { useSubscription } from "@/providers/subscription-provider";
 import { INVOICE_STATUS_LABEL, type Invoice, type InvoiceStatus } from "@/lib/types/billing";
@@ -20,6 +21,7 @@ import { GettingStarted } from "./getting-started";
 import {
   useAttendanceHistoryQuery,
   useCashBalanceQuery,
+  useEnrollmentReceiptsQuery,
   useFinanceDashboardQuery,
   useMonthlyFinancialSummaryQuery,
   useRecentInvoicesQuery,
@@ -49,6 +51,11 @@ function statusBreakdown(invoices: Invoice[]): BreakdownItem[] {
 export default function DashboardPage() {
   const { user } = useAuth();
   const { plan, loading: subLoading, tenantScoped } = useSubscription();
+  const { branding } = useBranding();
+  // École publique (sans scolarité payante, §retour fondateur) : le tableau de bord n'affiche plus
+  // les cartes liées à la scolarité (encaissé/caisse/état financier), seulement les recettes
+  // d'inscription/réinscription et les informations non financières (effectif, présences).
+  const isPublicSchool = branding?.publicSchool ?? false;
   const tenantId = user?.tenantId ?? null;
 
   // Filtre par mois de l'État financier (§retour comptable : "si je choisi par mois il fait sortir
@@ -63,6 +70,7 @@ export default function DashboardPage() {
   const cashBalanceQuery = useCashBalanceQuery(tenantScoped);
   const attendanceHistoryQuery = useAttendanceHistoryQuery(tenantScoped);
   const financialSummaryQuery = useMonthlyFinancialSummaryQuery(tenantScoped, periodYear, periodMonth);
+  const enrollmentReceiptsQuery = useEnrollmentReceiptsQuery(tenantScoped && isPublicSchool);
   // Guide « Premiers pas » : contenu 100% configuration (classes, enseignants, logo, modèles...) et
   // appels à des endpoints réservés à l'admin (profil école, modèles de message) — ne doit se
   // déclencher que pour les rôles qui font réellement cette configuration, pas pour tout le monde
@@ -80,6 +88,7 @@ export default function DashboardPage() {
   // "Encaissé". Remplacé par l'agrégat serveur (SchoolBillingStatsProviderAdapter#billingStats), seul
   // capable de distinguer les deux — même correctif que l'État financier du mois plus bas.
   const finance = financeDashboardQuery.data;
+  const enrollmentReceipts = num(enrollmentReceiptsQuery.data?.amount);
   const totalBilled = num(finance?.invoiced);
   const totalPaid = num(finance?.collected);
   const due = num(finance?.outstanding);
@@ -197,19 +206,31 @@ export default function DashboardPage() {
             </Reveal>
           )}
 
-          {/* KPI cards — données scolaires réelles (masqués tant qu'aucune donnée : école neuve) */}
+          {/* KPI cards — données scolaires réelles (masqués tant qu'aucune donnée : école neuve).
+              École publique (sans scolarité) : seulement effectif + recettes d'inscription, les
+              cartes "Frais facturés"/"Reste à recouvrer"/"Taux de recouvrement" n'ont pas de sens
+              (quasiment aucune facture MONTHLY). */}
           {hasData && (
           <Reveal y={12}>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <StatCard title="Élèves inscrits" value={consumed} icon={GraduationCap} accent="teal"
-                hint={plan?.studentLimit != null ? `Limite : ${plan.studentLimit}` : "Plan illimité"} />
-              <StatCard title="Frais facturés" value={formatGNF(totalBilled)} icon={Receipt} accent="indigo"
-                hint={`Encaissé : ${formatGNF(totalPaid)}`} />
-              <StatCard title="Reste à recouvrer" value={formatGNF(due)} icon={Wallet} accent={due > 0 ? "rose" : "emerald"}
-                hint={`${unpaidCount} impayée(s)`} />
-              <StatCard title="Taux de recouvrement" value={`${recovery}%`} icon={TrendingUp} accent="sky"
-                trend={{ value: `${recovery}%`, positive: recovery >= 70 }} />
-            </div>
+            {isPublicSchool ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <StatCard title="Élèves inscrits" value={consumed} icon={GraduationCap} accent="teal"
+                  hint={plan?.studentLimit != null ? `Limite : ${plan.studentLimit}` : "Plan illimité"} />
+                <StatCard title="Recettes d'inscription" value={formatGNF(enrollmentReceipts)} icon={Wallet} accent="amber"
+                  hint="Encaissées" />
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <StatCard title="Élèves inscrits" value={consumed} icon={GraduationCap} accent="teal"
+                  hint={plan?.studentLimit != null ? `Limite : ${plan.studentLimit}` : "Plan illimité"} />
+                <StatCard title="Frais facturés" value={formatGNF(totalBilled)} icon={Receipt} accent="indigo"
+                  hint={`Encaissé : ${formatGNF(totalPaid)}`} />
+                <StatCard title="Reste à recouvrer" value={formatGNF(due)} icon={Wallet} accent={due > 0 ? "rose" : "emerald"}
+                  hint={`${unpaidCount} impayée(s)`} />
+                <StatCard title="Taux de recouvrement" value={`${recovery}%`} icon={TrendingUp} accent="sky"
+                  trend={{ value: `${recovery}%`, positive: recovery >= 70 }} />
+              </div>
+            )}
           </Reveal>
           )}
 
@@ -218,7 +239,7 @@ export default function DashboardPage() {
               Encaissé/Dépenses/Paie à chaque fois). Les trois composantes sont déjà nettes de tout
               biais trouvé (retenues avantage personnel exclues de l'encaissé, factures annulées
               jamais comptées). */}
-          {cashBalanceQuery.data && (() => {
+          {!isPublicSchool && cashBalanceQuery.data && (() => {
             const cb = cashBalanceQuery.data;
             const balance = num(cb.balance);
             return (
@@ -252,7 +273,7 @@ export default function DashboardPage() {
               (facturation + paie), mises en avant plutôt que noyées/orphelines dans une grille prévue
               pour 4 cartes. Le cumul des salaires payés (droite) suit le même filtre par mois que
               l'État financier ci-dessous (§retour comptable). */}
-          {financialSummary && netCollected != null && (
+          {!isPublicSchool && financialSummary && netCollected != null && (
           <Reveal y={12}>
             <div className="grid gap-4 lg:grid-cols-2">
               <div className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 shadow-sm ${
@@ -295,7 +316,7 @@ export default function DashboardPage() {
 
           {(attendanceHistory.length > 0 || hasData) && (
           <Reveal y={12}>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className={isPublicSchool ? "grid gap-4" : "grid gap-4 lg:grid-cols-2"}>
               <Card>
                 <CardHeader><CardTitle>Présences, absences, retards des 14 derniers jours</CardTitle></CardHeader>
                 <CardBody>
@@ -309,6 +330,9 @@ export default function DashboardPage() {
                   />
                 </CardBody>
               </Card>
+              {/* Statut des factures élèves — sans objet pour une école publique (quasiment aucune
+                  facture MONTHLY, seulement inscription/réinscription). */}
+              {!isPublicSchool && (
               <Card>
                 <CardHeader><CardTitle>Statut des factures élèves</CardTitle></CardHeader>
                 <CardBody>
@@ -316,6 +340,7 @@ export default function DashboardPage() {
                     : <BarBreakdownChart data={breakdown} centerLabel="factures" />}
                 </CardBody>
               </Card>
+              )}
             </div>
           </Reveal>
           )}
@@ -324,7 +349,7 @@ export default function DashboardPage() {
               avances sur salaire accordées ce mois (§retour fondateur), avec filtre par mois
               (§retour comptable) — le libellé et le cumul affichés suivent le mois choisi. */}
           
-          {financialSummary && (
+          {!isPublicSchool && financialSummary && (
           <Reveal y={12}>
             <div className="grid gap-4 lg:grid-cols-3">
               <Card className="lg:col-span-2">
