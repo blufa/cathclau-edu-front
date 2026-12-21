@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { NAVIGATION, flattenNav, type NavItem } from "@/config/navigation";
 import { useAuth } from "@/providers/auth-provider";
+import { useBranding } from "@/providers/branding-provider";
 import { isNavItemAllowed } from "@/lib/auth/permissions";
 import { useQuery } from "@/hooks/use-query";
 import { getActiveModules } from "@/lib/api/modules";
@@ -16,6 +17,8 @@ import { useCashierSessionGate } from "@/hooks/use-cashier-session-gate";
  */
 export function useNavGating() {
   const { user } = useAuth();
+  const { branding } = useBranding();
+  const isPublicSchool = branding?.publicSchool ?? false;
   const pathname = usePathname();
 
   // Lien actif = le href le PLUS SPÉCIFIQUE (le plus long) qui préfixe l'URL courante, parmi TOUS les
@@ -38,7 +41,7 @@ export function useNavGating() {
   // les sections que leurs rôles/permissions autorisent (isNavItemAllowed, partagé avec
   // global-search.tsx et route-tabs.tsx). Les sections vides sont retirées.
   const filterItem = (item: NavItem): NavItem | null => {
-    if (!isNavItemAllowed(user, item)) return null;
+    if (!isNavItemAllowed(user, item, isPublicSchool)) return null;
     if (item.children?.length) {
       const kids = item.children.map(filterItem).filter((c): c is NavItem => c !== null);
       if (kids.length === 0) return null;
@@ -77,5 +80,5 @@ export function useNavGating() {
     return !activeModules.has(item.module);
   };
 
-  return { sections, isActive, isItemActive, isDisabled };
+  return { sections, isActive, isItemActive, isDisabled, isPublicSchool };
 }

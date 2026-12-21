@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { MAX_ROLE_TABS, MOBILE_TABS, type MobileTabItem } from "@/config/mobile-tabs";
 import { useAuth } from "@/providers/auth-provider";
+import { useBranding } from "@/providers/branding-provider";
 import { isNavItemAllowed } from "@/lib/auth/permissions";
 import { roleHome } from "@/lib/auth/role-access";
 import { useSidebarStore } from "@/lib/store/sidebar-store";
@@ -25,11 +26,13 @@ function openGlobalSearch() {
  */
 export function MobileTabBar() {
   const { user } = useAuth();
+  const { branding } = useBranding();
+  const isPublicSchool = branding?.publicSchool ?? false;
   const pathname = usePathname();
   const isMobileOpen = useSidebarStore((s) => s.isMobileOpen);
   const toggleMobileOpen = useSidebarStore((s) => s.toggleMobileOpen);
 
-  const items = MOBILE_TABS.filter((item) => isNavItemAllowed(user, item)).slice(0, MAX_ROLE_TABS);
+  const items = MOBILE_TABS.filter((item) => isNavItemAllowed(user, item, isPublicSchool)).slice(0, MAX_ROLE_TABS);
 
   function isActive(item: MobileTabItem): boolean {
     const href = item.action === "role-home" ? roleHome(user) : item.href;

@@ -225,6 +225,10 @@ type ParentMode = "new" | "existing" | "staff";
  */
 export default function BulkFamilyEnrollmentPage() {
   const { user } = useAuth();
+  // École publique (sans scolarité payante) : aucun type d'exonération à configurer, le bandeau
+  // "aucun type configuré" n'a donc pas lieu d'être pour ce type d'école.
+  const { branding } = useBranding();
+  const isPublicSchool = branding?.publicSchool ?? false;
   // ── Parent ──────────────────────────────────────────────────────────────
   const [parentMode, setParentMode] = useState<ParentMode>("new");
   const [parentSearch, setParentSearch] = useState("");
@@ -868,7 +872,7 @@ export default function BulkFamilyEnrollmentPage() {
                   : "Impossible de charger les types d'exonération. Rechargez la page — si le problème persiste, contactez le support."}
             </p>
           )}
-          {!exemptionRulesQuery.loading && !exemptionRulesQuery.error && activeExemptionRules.length === 0 && (
+          {!isPublicSchool && !exemptionRulesQuery.loading && !exemptionRulesQuery.error && activeExemptionRules.length === 0 && (
             <p className="rounded-lg bg-warning-50 px-3 py-2 text-xs text-warning-800">
               Aucun type d&apos;exonération n&apos;est configuré pour cette école. Si un enfant doit en
               bénéficier, demandez à la direction d&apos;en créer un (Facturation → Règles de
