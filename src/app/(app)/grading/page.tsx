@@ -17,9 +17,6 @@ import { ASSESSMENT_TYPE_LABEL, type Assessment } from "@/lib/types/grading";
 import {
   AssessmentForm,
   GradeGrid,
-  FrancaisGradeGrid,
-  findFrancaisSibling,
-  normalizeSubjectLabel,
 } from "@/components/grading/assessment-editor";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -175,16 +172,6 @@ function EvaluationsTab({ classId, yearId, canWrite, canEditExisting }: { classI
   // grille que "Saisir les notes" (recherche déjà intégrée), mais toujours en lecture seule, quel
   // que soit le rôle, pour ne jamais ouvrir par erreur en mode édition juste pour consulter.
   const [detailFor, setDetailFor] = useState<Assessment | null>(null);
-  // Français (Dictée et Questions / Rédaction) : deux évaluations réelles distinctes fusionnées dans
-  // une seule grille de saisie (§retour utilisateur), jamais de moyenne combinée.
-  const [gradingPair, setGradingPair] = useState<{ dictee: Assessment; redaction: Assessment } | null>(null);
-  const [detailPair, setDetailPair] = useState<{ dictee: Assessment; redaction: Assessment } | null>(null);
-  function francaisPairFor(a: Assessment): { dictee: Assessment; redaction: Assessment } | null {
-    const sibling = findFrancaisSibling(a, assessmentsQuery.data ?? [], subjectLabel);
-    if (!sibling) return null;
-    const isDictee = normalizeSubjectLabel(subjectLabel.get(a.subjectId)).includes("dictee");
-    return isDictee ? { dictee: a, redaction: sibling } : { dictee: sibling, redaction: a };
-  }
   // Relevé de notes par matière (PDF backend, moyenne calculée selon le paramétrage de l'établissement).
   const periodsQuery = useCachedQuery(yearId ? `periods:${yearId}` : null, () => listPeriods(yearId as number), [yearId]);
   const [releveOpen, setReleveOpen] = useState(false);
@@ -419,15 +406,9 @@ function EvaluationsTab({ classId, yearId, canWrite, canEditExisting }: { classI
                     <TD className="text-right">
                       <div className="flex justify-end gap-1">
                         {canWriteAssessment(a) && (
-                          <Button size="sm" onClick={() => {
-                            const pair = francaisPairFor(a);
-                            if (pair) setGradingPair(pair); else setGradingFor(a);
-                          }}>Saisir les notes</Button>
+                          <Button size="sm" onClick={() => setGradingFor(a)}>Saisir les notes</Button>
                         )}
-                        <Button size="sm" variant="ghost" onClick={() => {
-                          const pair = francaisPairFor(a);
-                          if (pair) setDetailPair(pair); else setDetailFor(a);
-                        }}>Détail</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setDetailFor(a)}>Détail</Button>
                         <Button size="sm" variant="ghost" loading={gradeSheetLoadingId === a.id} onClick={() => openGradeSheet(a)}>PDF</Button>
                         {canWriteAssessment(a) && <Button size="sm" variant="ghost" onClick={() => setEditing(a)}>Modifier</Button>}
                         {isAdminOrDirector && <Button size="sm" variant="ghost" className="text-error-600" onClick={() => handleDelete(a)}>Suppr.</Button>}
@@ -450,9 +431,9 @@ function EvaluationsTab({ classId, yearId, canWrite, canEditExisting }: { classI
           onCreated={async () => {
             // Attendre le rafraîchissement des matières AVANT de fermer/notifier (§retour
             // utilisateur réel : "Français" auto-provisionne Dictée/Rédaction à la volée — un
-            // refetch fire-and-forget laissait une fenêtre où componentLabels/findFrancaisSibling
-            // ne connaissaient pas encore ces nouvelles matières, retombant sur la grille
-            // Orale/Écrite générique au lieu de la case unique attendue pour chacune.
+            // refetch fire-and-forget laissait une fenêtre où componentLabels ne connaissait pas
+            // encore ces nouvelles matières, retombant sur la grille Orale/Écrite générique au
+            // lieu de la case unique attendue pour chacune.
             await subjectsQuery.refetch();
             await assessmentsQuery.refetch();
             setCreating(false);
@@ -472,15 +453,6 @@ function EvaluationsTab({ classId, yearId, canWrite, canEditExisting }: { classI
       </Modal>
       <Modal open={!!gradingFor} onClose={() => setGradingFor(null)} title={`Notes — ${gradingFor?.label ?? ""}`}>
         {gradingFor && <GradeGrid assessment={gradingFor} canWrite={canWriteAssessment(gradingFor)} canEditExisting={canEditExisting} onDone={() => setGradingFor(null)} />}
-      </Modal>
-      <Modal open={!!gradingPair} onClose={() => setGradingPair(null)} title="Notes — Français (Dictée et Questions / Rédaction)">
-        {gradingPair && <FrancaisGradeGrid dictee={gradingPair.dictee} redaction={gradingPair.redaction}
-          canWrite={canWriteAssessment(gradingPair.dictee) || canWriteAssessment(gradingPair.redaction)}
-          canEditExisting={canEditExisting} onDone={() => setGradingPair(null)} />}
-      </Modal>
-      <Modal open={!!detailPair} onClose={() => setDetailPair(null)} title="Détail — Français (Dictée et Questions / Rédaction)">
-        {detailPair && <FrancaisGradeGrid dictee={detailPair.dictee} redaction={detailPair.redaction}
-          canWrite={false} canEditExisting={false} onDone={() => setDetailPair(null)} />}
       </Modal>
       <Modal open={!!detailFor} onClose={() => setDetailFor(null)} title={`Détail — ${detailFor?.label ?? ""}`}>
         {detailFor && <GradeGrid assessment={detailFor} canWrite={false} canEditExisting={false} onDone={() => setDetailFor(null)} />}
