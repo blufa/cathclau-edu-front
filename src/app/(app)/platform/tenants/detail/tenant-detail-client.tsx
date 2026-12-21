@@ -230,10 +230,11 @@ function TenantDetail() {
             <div>
               <p className="text-sm font-medium text-gray-900">École publique (pas de scolarité)</p>
               <p className="text-xs text-gray-500">
-                Simplifie le tableau de bord (plus de cartes "Encaissé"/"Solde de caisse"/"État
-                financier", une carte "Recettes d&apos;inscription" à la place) et l&apos;écran
-                d&apos;inscription (plus d&apos;exonération ni de paiement mensuel) — pour les
-                écoles sans scolarité payante. Désactivé par défaut.
+                Simplifie le tableau de bord (plus de cartes &quot;Encaissé&quot;/&quot;Solde de
+                caisse&quot;/&quot;État financier&quot;, une carte &quot;Recettes
+                d&apos;inscription&quot; à la place) et l&apos;écran d&apos;inscription (plus
+                d&apos;exonération ni de paiement mensuel) — pour les écoles sans scolarité
+                payante. Désactivé par défaut.
               </p>
             </div>
             <Switch
