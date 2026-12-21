@@ -12,6 +12,11 @@ interface BrandingContextValue {
 
 const BrandingContext = createContext<BrandingContextValue>({ branding: null, refresh: () => {} });
 
+// Logo par défaut (icône de la plateforme) quand l'école n'en a fourni aucun — fréquent pour une
+// école publique (§retour fondateur), mais s'applique à n'importe quelle école sans logo : mieux
+// qu'un espace vide/une image cassée là où le logo est affiché (en-tête, badges...).
+const DEFAULT_LOGO = "/icons/icon-512.png";
+
 /**
  * Loads the current school's branding (logo + colour) and applies the colour to the whole UI
  * (CSS variables) so buttons and accents adopt it. Falls back to the default theme otherwise.
@@ -29,7 +34,7 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       const b = await getTenantBranding();
-      setBranding(b);
+      setBranding(b.logo ? b : { ...b, logo: DEFAULT_LOGO });
       if (b.brandColor) applyBrandColor(b.brandColor);
       else clearBrandColor();
     } catch {

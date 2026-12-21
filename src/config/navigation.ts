@@ -72,6 +72,9 @@ export interface NavItem {
    * écrans de dépense/décaissement guichet, même barrière que le backend (PaymentService,
    * MonthlyExpenseSheetService). */
   cashGate?: boolean;
+  /** Caché pour une école publique (Tenant#publicSchool) — voir RoleGate#hideForPublicSchool
+   * (lib/auth/permissions.ts), même champ, dupliqué ici car NavItem n'étend pas RoleGate. */
+  hideForPublicSchool?: boolean;
   /** Optional collapsible sub-menu. */
   children?: NavItem[];
 }
@@ -139,7 +142,7 @@ export const NAVIGATION: NavSection[] = [
           { label: "Personnel administratif", href: "/teachers/staff", roles: ["SCHOOL_ADMIN", "DIRECTOR"], permissions: ["personnel:read"], module: "STAFF" },
         ],
       },
-      { label: "Guichet d'accueil", href: "/guichet", icon: Receipt, roles: ["SCHOOL_ADMIN", "DIRECTOR", "SECRETARY", "ACCOUNTANT"], permissions: ["eleve:read"], excludeRoles: ["PARENT", "TEACHER"] },
+      { label: "Guichet d'accueil", href: "/guichet", icon: Receipt, roles: ["SCHOOL_ADMIN", "DIRECTOR", "SECRETARY", "ACCOUNTANT"], permissions: ["eleve:read"], excludeRoles: ["PARENT", "TEACHER"], hideForPublicSchool: true },
       // classe:read est aussi accordé à l'Enseignant (pour son propre usage, voir /my-classes) : on
       // l'exclut ici pour ne pas dupliquer l'entrée de menu — mais tout autre rôle (ex. Comptable) à
       // qui l'admin accorde classe:read voit maintenant bien cet item (avant : uniquement rôles fixes,
@@ -190,7 +193,7 @@ export const NAVIGATION: NavSection[] = [
     title: "Finances",
     items: [
       {
-        label: "Facturation", icon: FileText, module: "BILLING",
+        label: "Facturation", icon: FileText, module: "BILLING", hideForPublicSchool: true,
         children: [
           { label: "Factures élèves", href: "/invoices", permissions: ["facture:read"], excludeRoles: ["PARENT"], module: "BILLING" },
           { label: "Frais scolaires", href: "/invoices/fees", permissions: ["frais_scolaire:read"], module: "BILLING" },
@@ -202,7 +205,7 @@ export const NAVIGATION: NavSection[] = [
         ],
       },
       {
-        label: "Encaissements", icon: CreditCard, module: "PAYMENTS",
+        label: "Encaissements", icon: CreditCard, module: "PAYMENTS", hideForPublicSchool: true,
         children: [
           { label: "Paiements", href: "/payments", roles: ["SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT"], permissions: ["paiement:read"], excludeRoles: ["PARENT"], module: "PAYMENTS" },
           // Vue jour par jour, tous canaux confondus, pour le contrôle mensuel du fondateur
@@ -222,12 +225,12 @@ export const NAVIGATION: NavSection[] = [
       // par jour/Reçus — qui n'ont plus de sens ici, cet élément n'est plus un onglet de cette section)
       // et au sur-lignage involontaire de "Encaissements" dans la sidebar (isActive matche par préfixe
       // d'URL, donc toute route sous /payments/... activait aussi ce groupe, voir useNavGating).
-      { label: "Session de caisse", href: "/cashier-session", icon: Wallet, roles: ["SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT", "SECRETARY"], permissions: ["paiement:create"], module: "PAYMENTS" },
+      { label: "Session de caisse", href: "/cashier-session", icon: Wallet, roles: ["SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT", "SECRETARY"], permissions: ["paiement:create"], module: "PAYMENTS", hideForPublicSchool: true },
       // Dépôts comptable → fondateur, avec validation explicite et SMS bidirectionnel (§5 cahier des
       // charges) — depot:read suffit pour voir l'entrée (comptable ET fondateur l'ont tous deux),
       // le bouton "Nouveau dépôt"/les actions Valider-Rejeter se gèrent ensuite dans la page elle-même
       // selon depot:create/depot:valider (voir isNavItemAllowed : permissions fait foi seul).
-      { label: "Dépôts de fonds", href: "/cash-deposits", icon: HandCoins, permissions: ["depot:read"], module: "PAYMENTS" },
+      { label: "Dépôts de fonds", href: "/cash-deposits", icon: HandCoins, permissions: ["depot:read"], module: "PAYMENTS", hideForPublicSchool: true },
       // "Comptabilité" (module SYSCOHADA complet) est masquée du menu — jugée redondante avec
       // Budget & subventions / Dépenses pour l'usage courant — mais son code/ses pages restent
       // intacts et accessibles par URL directe si besoin (décision utilisateur, pas de suppression).
@@ -235,8 +238,8 @@ export const NAVIGATION: NavSection[] = [
       // (Budget annuel prévisionnel + Subventions + Dépenses à onglets) par un lien unique vers la
       // nouvelle page de fiches de dépense mensuelles. "Budget annuel" (désormais /budget/annual) et
       // "Subventions" (/budget/grants) restent intacts, juste plus mis en avant dans le menu.
-      { label: "Dépenses", href: "/budget", icon: PiggyBank, roles: ["SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT"], permissions: ["depense:create"], module: "EXPENSES", cashGate: true },
-      { label: "Paie", href: "/payroll", icon: Banknote, roles: ["SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT"], permissions: ["paie:manage"] },
+      { label: "Dépenses", href: "/budget", icon: PiggyBank, roles: ["SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT"], permissions: ["depense:create"], module: "EXPENSES", cashGate: true, hideForPublicSchool: true },
+      { label: "Paie", href: "/payroll", icon: Banknote, roles: ["SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT"], permissions: ["paie:manage"], hideForPublicSchool: true },
     ],
   },
   {

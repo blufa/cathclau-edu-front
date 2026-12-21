@@ -25,9 +25,9 @@ export interface RouteTab extends RoleGate {
 export function RouteTabs({ tabs }: { tabs: RouteTab[] }) {
   const pathname = usePathname();
   const { user } = useAuth();
-  const { isDisabled } = useNavGating();
+  const { isDisabled, isPublicSchool } = useNavGating();
 
-  const visible = tabs.filter((t) => isNavItemAllowed(user, t));
+  const visible = tabs.filter((t) => isNavItemAllowed(user, t, isPublicSchool));
   if (visible.length <= 1) return null;
 
   // Le tab actif est celui dont le href correspond le plus précisément à l'URL courante (le plus long
