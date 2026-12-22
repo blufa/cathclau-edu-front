@@ -93,7 +93,7 @@ export const NAVIGATION: NavSection[] = [
       // en évaluation/présence), ce qui lui ouvrirait sinon ce tableau de bord général d'école — qui
       // ne lui est pas destiné (§1.3 cahier des charges, "l'enseignant ne doit voir que son espace").
       { label: "Tableau de bord", href: "/dashboard", icon: LayoutDashboard, roles: ["SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT", "SECRETARY"], permissions: ["eleve:read", "facture:read"], excludeRoles: ["PARENT", "TEACHER"] },
-      { label: "Vision Fondateur", href: "/founder", icon: TrendingUp, roles: ["SCHOOL_ADMIN", "DIRECTOR"], permissions: ["dashboard:direction"] },
+      { label: "Vision Fondateur", href: "/founder", icon: TrendingUp, roles: ["SCHOOL_ADMIN", "DIRECTOR"], permissions: ["dashboard:direction"], hideForPublicSchool: true },
       { label: "Rapports & analytique", href: "/reports", icon: Gauge, roles: ["SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT"], permissions: ["dashboard:admin"] },
     ],
   },
@@ -308,7 +308,7 @@ export const NAVIGATION: NavSection[] = [
     items: [
       { label: "Année scolaire & calendrier", href: "/academic-years", icon: CalendarRange, roles: ["SCHOOL_ADMIN", "DIRECTOR"], permissions: ["annee:manage"] },
       { label: "Référentiels", href: "/referentials", icon: Library, roles: ["SCHOOL_ADMIN", "DIRECTOR"], permissions: ["niveau:manage", "salle:manage", "matiere:manage"] },
-      { label: "Documents & modèles", href: "/documents", icon: FileText, roles: ["SCHOOL_ADMIN", "DIRECTOR", "SECRETARY"], permissions: ["document:manage", "document:generate"] },
+      { label: "Documents & modèles", href: "/documents", icon: FileText, roles: ["SCHOOL_ADMIN", "DIRECTOR", "SECRETARY"], permissions: ["document:manage", "document:generate"], hideForPublicSchool: true },
       {
         label: "Utilisateurs & Rôles", icon: Users,
         // Gate explicite sur le groupe lui-même (pas seulement ses enfants) : filet de sécurité si un
@@ -321,7 +321,7 @@ export const NAVIGATION: NavSection[] = [
         ],
       },
       {
-        label: "Intégrations", icon: Webhook,
+        label: "Intégrations", icon: Webhook, hideForPublicSchool: true,
         roles: ["SCHOOL_ADMIN", "DIRECTOR"], permissions: ["biometrique:manage", "webhook:manage"],
         children: [
           { label: "Biométrie", href: "/biometric", roles: ["SCHOOL_ADMIN", "DIRECTOR"], permissions: ["biometrique:manage"] },
@@ -330,9 +330,9 @@ export const NAVIGATION: NavSection[] = [
       },
       // §retour fondateurs, contrôle anti-fraude comptable (A3) : journal append-only des actions
       // sensibles (inscriptions, factures, exonérations, clôtures de caisse…), réservé à la direction.
-      { label: "Journal d'audit", href: "/audit-logs", icon: History, roles: ["SCHOOL_ADMIN", "DIRECTOR"], permissions: ["audit:read"] },
+      { label: "Journal d'audit", href: "/audit-logs", icon: History, roles: ["SCHOOL_ADMIN", "DIRECTOR"], permissions: ["audit:read"], hideForPublicSchool: true },
       // §retour fondateurs, détecteur B3 : écarts statistiques entre comptables de la même école.
-      { label: "Écarts entre comptables", href: "/accountant-anomaly-alerts", icon: TrendingUp, roles: ["SCHOOL_ADMIN", "DIRECTOR"], permissions: ["audit:read"] },
+      { label: "Écarts entre comptables", href: "/accountant-anomaly-alerts", icon: TrendingUp, roles: ["SCHOOL_ADMIN", "DIRECTOR"], permissions: ["audit:read"], hideForPublicSchool: true },
       // Pas encore couvert par le catalogue de permissions (§task paramètres tenant).
       { label: "Paramètres", href: "/settings", icon: Settings, roles: ["SCHOOL_ADMIN"] },
     ],
